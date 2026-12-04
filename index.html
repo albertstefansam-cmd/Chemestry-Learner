@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Atom Explorer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --bg: #0a0c0f;
+    --panel: #111419;
+    --line: #1e232a;
+    --line-2: #272d36;
+    --text: #e7e9ec;
+    --muted: #8b929c;
+    --faint: #5b626c;
+    --proton: #e5534b;
+    --neutron: #9aa5b5;
+    --electron: #4cc2ff;
+    --up: #f2b134;
+    --down: #2fbf9b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    background: radial-gradient(ellipse at 60% 45%, #12161c 0%, var(--bg) 65%);
+    color: var(--text);
+    font-family: Inter, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 13px;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+  canvas { display: block; outline: none; }
+  .mono { font-family: "JetBrains Mono", ui-monospace, Consolas, monospace; }
+
+  /* ---------- Side panel ---------- */
+  .panel {
+    position: fixed; top: 20px; left: 20px; width: 284px;
+    background: rgba(17, 20, 25, 0.92);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .section { padding: 16px 18px; border-top: 1px solid var(--line); }
+  .section:first-child { border-top: 0; }
+  .label {
+    font-size: 11px; font-weight: 500; color: var(--faint);
+    text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 10px;
+  }
+  .hero { display: flex; gap: 14px; align-items: center; }
+  .symbol-box {
+    width: 64px; height: 64px; border: 1px solid var(--line-2); border-radius: 8px;
+    display: flex; flex-direction: column; justify-content: space-between; padding: 6px 8px;
+  }
+  .symbol-box .z { font-size: 10px; color: var(--muted); }
+  .symbol-box .s { font-size: 26px; font-weight: 600; line-height: 1; letter-spacing: -0.02em; }
+  .hero h1 { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+  .hero .cat { color: var(--muted); margin-top: 3px; }
+
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+  .stat .k { color: var(--faint); font-size: 11px; margin-bottom: 2px; }
+  .stat .v { font-size: 13px; }
+  .stat.wide { grid-column: 1 / -1; }
+
+  .tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .tile {
+    aspect-ratio: 1; border: 1px solid var(--line-2); border-radius: 6px;
+    background: transparent; color: var(--muted); cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font: inherit; transition: border-color .15s, color .15s, background .15s;
+  }
+  .tile b { font-size: 14px; font-weight: 600; color: var(--text); }
+  .tile span { font-size: 9px; margin-top: 1px; }
+  .tile:hover { border-color: #3a424d; }
+  .tile.active { background: var(--text); border-color: var(--text); }
+  .tile.active b, .tile.active span { color: #0a0c0f; }
+
+  .row { display: flex; align-items: center; justify-content: space-between; padding: 5px 0; }
+  .row label { color: var(--text); cursor: pointer; }
+  .switch { position: relative; width: 30px; height: 17px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+  .switch i {
+    position: absolute; inset: 0; background: var(--line-2); border-radius: 17px;
+    cursor: pointer; transition: background .18s;
+  }
+  .switch i::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px;
+    background: #cfd3d8; border-radius: 50%; transition: transform .18s, background .18s;
+  }
+  .switch input:checked + i { background: var(--text); }
+  .switch input:checked + i::after { transform: translateX(13px); background: #0a0c0f; }
+
+  .slider-row { display: flex; align-items: center; gap: 12px; padding-top: 8px; }
+  .slider-row span { width: 34px; text-align: right; color: var(--muted); font-size: 12px; }
+  input[type=range] { flex: 1; -webkit-appearance: none; appearance: none; height: 2px; background: var(--line-2); border-radius: 2px; outline: none; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%; background: var(--text); cursor: pointer; }
+  input[type=range]::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: var(--text); cursor: pointer; }
+
+  .btn {
+    width: 100%; margin-top: 12px; padding: 8px; font: inherit; color: var(--text);
+    background: transparent; border: 1px solid var(--line-2); border-radius: 6px; cursor: pointer;
+    transition: border-color .15s;
+  }
+  .btn:hover { border-color: #3a424d; }
+
+  /* ---------- Legend & hints ---------- */
+  .legend {
+    position: fixed; left: 20px; bottom: 20px; display: flex; gap: 16px;
+    padding: 10px 14px; background: rgba(17, 20, 25, 0.92);
+    border: 1px solid var(--line); border-radius: 10px; color: var(--muted);
+  }
+  .legend div { display: flex; align-items: center; gap: 7px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .legend .q { display: none; }
+  .legend.quarks .q { display: flex; }
+
+  .hint {
+    position: fixed; right: 20px; bottom: 20px; text-align: right;
+    color: var(--faint); font-size: 12px; line-height: 1.7;
+  }
+  .hint kbd {
+    font-family: "JetBrains Mono", monospace; font-size: 10.5px; color: var(--muted);
+    border: 1px solid var(--line-2); border-radius: 4px; padding: 1px 5px; margin-right: 4px;
+  }
+  .scale-note {
+    position: fixed; right: 20px; top: 20px; color: var(--faint); font-size: 12px; max-width: 260px; text-align: right; line-height: 1.5;
+  }
+
+  /* ---------- Tooltip ---------- */
+  .tip {
+    position: fixed; top: 0; left: 0; width: 290px; pointer-events: none;
+    background: rgba(15, 18, 22, 0.97); border: 1px solid var(--line-2);
+    border-radius: 10px; opacity: 0; transform: translateY(4px);
+    transition: opacity .14s ease, transform .14s ease;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+  }
+  .tip.show { opacity: 1; transform: translateY(0); }
+  .tip-head { padding: 13px 15px 11px; display: flex; gap: 10px; align-items: flex-start; }
+  .tip-head .dot { width: 10px; height: 10px; margin-top: 4px; }
+  .tip-head h3 { font-size: 14px; font-weight: 600; }
+  .tip-head p { color: var(--muted); font-size: 11.5px; margin-top: 2px; }
+  .tip-desc { padding: 0 15px 12px; color: #b9bec5; line-height: 1.55; font-size: 12.5px; }
+  .tip-rows { border-top: 1px solid var(--line); padding: 6px 15px 8px; }
+  .tip-rows .r { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-size: 12px; }
+  .tip-rows .r span:first-child { color: var(--faint); white-space: nowrap; }
+  .tip-rows .r span:last-child { text-align: right; }
+  .tip-foot { border-top: 1px solid var(--line); padding: 9px 15px; font-size: 11.5px; color: var(--muted); }
+  .tip-foot:empty { display: none; }
+
+  @media (max-width: 760px) {
+    .panel { width: calc(100% - 24px); left: 12px; top: 12px; }
+    .panel .section.opt { display: none; }
+    .hint, .scale-note { display: none; }
+    .legend { left: 12px; bottom: 12px; flex-wrap: wrap; }
+  }
+</style>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+
+<aside class="panel">
+  <div class="section">
+    <div class="hero">
+      <div class="symbol-box">
+        <div class="z mono" id="elZ">6</div>
+        <div class="s" id="elSym">C</div>
+      </div>
+      <div>
+        <h1 id="elName">Carbon</h1>
+        <div class="cat" id="elCat">Nonmetal</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="stats">
+      <div class="stat"><div class="k">Protons</div><div class="v mono" id="sP">6</div></div>
+      <div class="stat"><div class="k">Neutrons</div><div class="v mono" id="sN">6</div></div>
+      <div class="stat"><div class="k">Electrons</div><div class="v mono" id="sE">6</div></div>
+      <div class="stat"><div class="k">Atomic mass</div><div class="v mono" id="sM">12.011 u</div></div>
+      <div class="stat"><div class="k">Shells</div><div class="v mono" id="sS">2 · 4</div></div>
+      <div class="stat"><div class="k">Isotope</div><div class="v mono" id="sI">C-12</div></div>
+      <div class="stat wide"><div class="k">Electron configuration</div><div class="v mono" id="sC">[He] 2s² 2p²</div></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="label">Element</div>
+    <div class="tiles" id="tiles"></div>
+  </div>
+
+  <div class="section opt">
+    <div class="label">Display</div>
+    <div class="row"><label for="tOrbits">Orbit paths</label><span class="switch"><input type="checkbox" id="tOrbits" checked><i></i></span></div>
+    <div class="row"><label for="tTrails">Electron trails</label><span class="switch"><input type="checkbox" id="tTrails" checked><i></i></span></div>
+    <div class="row"><label for="tCloud">Probability cloud</label><span class="switch"><input type="checkbox" id="tCloud"><i></i></span></div>
+    <div class="row"><label for="tQuarks">Reveal quarks</label><span class="switch"><input type="checkbox" id="tQuarks"><i></i></span></div>
+    <div class="slider-row">
+      <label style="color:var(--muted)">Speed</label>
+      <input type="range" id="speed" min="0" max="2" step="0.05" value="1">
+      <span class="mono" id="speedVal">1.0×</span>
+    </div>
+    <button class="btn" id="resetBtn">Reset view</button>
+  </div>
+</aside>
+
+<div class="legend" id="legend">
+  <div><span class="dot" style="background:var(--proton)"></span>Proton</div>
+  <div><span class="dot" style="background:var(--neutron)"></span>Neutron</div>
+  <div><span class="dot" style="background:var(--electron)"></span>Electron</div>
+  <div class="q"><span class="dot" style="background:var(--up)"></span>Up quark</div>
+  <div class="q"><span class="dot" style="background:var(--down)"></span>Down quark</div>
+</div>
+
+<div class="scale-note">Not to scale. A real nucleus is roughly 1/100,000 the width of its atom, and electrons occupy probability clouds rather than fixed orbits.</div>
+
+<div class="hint">
+  <div><kbd>Drag</kbd>Rotate</div>
+  <div><kbd>Scroll</kbd>Zoom</div>
+  <div><kbd>Right-drag</kbd>Pan</div>
+  <div><kbd>Hover</kbd>Inspect a particle</div>
+</div>
+
+<div class="tip" id="tip">
+  <div class="tip-head">
+    <span class="dot" id="tipDot"></span>
+    <div><h3 id="tipTitle"></h3><p id="tipSub"></p></div>
+  </div>
+  <div class="tip-desc" id="tipDesc"></div>
+  <div class="tip-rows" id="tipRows"></div>
+  <div class="tip-foot" id="tipFoot"></div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+/* ============================================================
+   Data
+   ============================================================ */
+const ELEMENTS = [
+  { sym: 'H',  name: 'Hydrogen', Z: 1,  N: 0,  mass: 1.008,  cat: 'Nonmetal',         shells: [1],          config: '1s¹' },
+  { sym: 'He', name: 'Helium',   Z: 2,  N: 2,  mass: 4.0026, cat: 'Noble gas',        shells: [2],          config: '1s²' },
+  { sym: 'Li', name: 'Lithium',  Z: 3,  N: 4,  mass: 6.94,   cat: 'Alkali metal',     shells: [2, 1],       config: '[He] 2s¹' },
+  { sym: 'C',  name: 'Carbon',   Z: 6,  N: 6,  mass: 12.011, cat: 'Nonmetal',         shells: [2, 4],       config: '[He] 2s² 2p²' },
+  { sym: 'N',  name: 'Nitrogen', Z: 7,  N: 7,  mass: 14.007, cat: 'Nonmetal',         shells: [2, 5],       config: '[He] 2s² 2p³' },
+  { sym: 'O',  name: 'Oxygen',   Z: 8,  N: 8,  mass: 15.999, cat: 'Nonmetal',         shells: [2, 6],       config: '[He] 2s² 2p⁴' },
+  { sym: 'Ne', name: 'Neon',     Z: 10, N: 10, mass: 20.180, cat: 'Noble gas',        shells: [2, 8],       config: '[He] 2s² 2p⁶' },
+  { sym: 'Na', name: 'Sodium',   Z: 11, N: 12, mass: 22.990, cat: 'Alkali metal',     shells: [2, 8, 1],    config: '[Ne] 3s¹' },
+  { sym: 'Si', name: 'Silicon',  Z: 14, N: 14, mass: 28.085, cat: 'Metalloid',        shells: [2, 8, 4],    config: '[Ne] 3s² 3p²' },
+  { sym: 'Fe', name: 'Iron',     Z: 26, N: 30, mass: 55.845, cat: 'Transition metal', shells: [2, 8, 14, 2], config: '[Ar] 3d⁶ 4s²' },
+];
+const SHELL_LETTERS = ['K', 'L', 'M', 'N', 'O'];
+const SUBSHELLS = [['s', 2], ['p', 6], ['d', 10], ['f', 14]];
+const COLOR_CHARGES = ['Red', 'Green', 'Blue'];
+
+const COLORS = {
+  proton:   new THREE.Color('#e5534b'),
+  neutron:  new THREE.Color('#9aa5b5'),
+  electron: new THREE.Color('#4cc2ff'),
+  up:       new THREE.Color('#f2b134'),
+  down:     new THREE.Color('#2fbf9b'),
+};
+const CSS = { proton: '#e5534b', neutron: '#9aa5b5', electron: '#4cc2ff', up: '#f2b134', down: '#2fbf9b' };
+
+/* ============================================================
+   Scene setup
+   ============================================================ */
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+
+const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.05, 1000);
+camera.position.set(10, 7, 18);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.07;
+controls.minDistance = 1.5;
+controls.maxDistance = 120;
+controls.zoomSpeed = 0.9;
+controls.rotateSpeed = 0.7;
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.25));
+const key = new THREE.DirectionalLight(0xffffff, 1.4);
+key.position.set(8, 12, 10);
+scene.add(key);
+const rim = new THREE.DirectionalLight(0x8fb8ff, 0.6);
+rim.position.set(-10, -4, -8);
+scene.add(rim);
+const core = new THREE.PointLight(0xffd8b0, 6, 12, 2);
+scene.add(core);
+
+/* Soft round sprite texture used for glows and cloud points */
+function makeGlowTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grd.addColorStop(0, 'rgba(255,255,255,1)');
+  grd.addColorStop(0.25, 'rgba(255,255,255,0.55)');
+  grd.addColorStop(0.6, 'rgba(255,255,255,0.12)');
+  grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const glowTex = makeGlowTexture();
+
+/* Faint background dust */
+(function addDust() {
+  const n = 1400, pos = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const v = randomDir().multiplyScalar(90 + Math.random() * 160);
+    pos.set([v.x, v.y, v.z], i * 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const m = new THREE.PointsMaterial({ size: 0.9, map: glowTex, color: 0x5c6470, transparent: true, opacity: 0.6, depthWrite: false });
+  scene.add(new THREE.Points(g, m));
+})();
+
+/* Shared geometries */
+const GEO = {
+  nucleon: new THREE.SphereGeometry(0.5, 48, 32),
+  quark:   new THREE.SphereGeometry(0.115, 24, 16),
+  electron:new THREE.SphereGeometry(0.17, 32, 20),
+};
+
+/* ============================================================
+   Helpers
+   ============================================================ */
+function randomDir() {
+  const u = Math.random() * 2 - 1, t = Math.random() * Math.PI * 2, r = Math.sqrt(1 - u * u);
+  return new THREE.Vector3(r * Math.cos(t), u, r * Math.sin(t));
+}
+function gauss() {
+  let u = 0, v = 0;
+  while (u === 0) u = Math.random();
+  while (v === 0) v = Math.random();
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+}
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function ordinal(n, total) { return `${n} of ${total}`; }
+
+/* Packs nucleons into a tight, roughly spherical cluster */
+function packNucleons(count) {
+  const d = 0.98; // contact distance between nucleon centres
+  const pts = [];
+  if (count === 1) return [new THREE.Vector3()];
+  const R = 0.55 * Math.cbrt(count);
+  for (let i = 0; i < count; i++) pts.push(randomDir().multiplyScalar(Math.random() * R));
+  const tmp = new THREE.Vector3();
+  for (let it = 0; it < 220; it++) {
+    for (const p of pts) p.multiplyScalar(0.985);
+    for (let i = 0; i < count; i++) {
+      for (let j = i + 1; j < count; j++) {
+        tmp.subVectors(pts[i], pts[j]);
+        let len = tmp.length();
+        if (len < d) {
+          if (len < 1e-5) { tmp.copy(randomDir()); len = 1e-5; }
+          tmp.multiplyScalar(((d - len) / 2) / len);
+          pts[i].add(tmp); pts[j].sub(tmp);
+        }
+      }
+    }
+  }
+  const c = new THREE.Vector3();
+  pts.forEach(p => c.add(p)); c.divideScalar(count);
+  pts.forEach(p => p.sub(c));
+  return pts;
+}
+
+/* Assigns each electron in a shell a subshell (s, p, d, f) and spin */
+function electronStates(n, count) {
+  const out = [];
+  let filled = 0;
+  for (let l = 0; l < SUBSHELLS.length && l < n && filled < count; l++) {
+    const [name, cap] = SUBSHELLS[l];
+    const take = Math.min(cap, count - filled);
+    for (let k = 0; k < take; k++) {
+      out.push({ orbital: `${n}${name}`, l, spin: k % 2 === 0 ? '+½  (spin up)' : '−½  (spin down)' });
+    }
+    filled += take;
+  }
+  return out;
+}
+
+/* ============================================================
+   Atom construction
+   ============================================================ */
+const state = { orbits: true, trails: true, cloud: false, quarks: false, speed: 1 };
+let atom = null;
+let currentEl = ELEMENTS[3];
+
+function buildAtom(el) {
+  const group = new THREE.Group();
+  const a = {
+    el, group, nucleus: new THREE.Group(),
+    nucleons: [], quarks: [], electrons: [], rings: [], clouds: [], gluons: [],
+    disposables: [], outerRadius: 0, appear: 0,
+  };
+  group.add(a.nucleus);
+
+  /* ---- Nucleus ---- */
+  const A = el.Z + el.N;
+  const positions = packNucleons(A);
+  const types = shuffle([...Array(el.Z).fill('proton'), ...Array(el.N).fill('neutron')]);
+  let pIdx = 0, nIdx = 0;
+  let nucleusRadius = 0.5;
+
+  positions.forEach((p, i) => {
+    const type = types[i];
+    const index = type === 'proton' ? ++pIdx : ++nIdx;
+    const mat = new THREE.MeshPhysicalMaterial({
+      color: COLORS[type], roughness: 0.35, metalness: 0.0,
+      clearcoat: 0.6, clearcoatRoughness: 0.3,
+      emissive: COLORS[type], emissiveIntensity: 0.0,
+      transparent: true, opacity: 1,
+    });
+    a.disposables.push(mat);
+    const mesh = new THREE.Mesh(GEO.nucleon, mat);
+    mesh.position.copy(p);
+    mesh.userData = {
+      kind: type, index, total: type === 'proton' ? el.Z : el.N,
+      base: p.clone(), phase: Math.random() * Math.PI * 2, hoverScale: 1, targetScale: 1,
+    };
+    a.nucleus.add(mesh);
+    a.nucleons.push(mesh);
+    nucleusRadius = Math.max(nucleusRadius, p.length() + 0.5);
+
+    /* Quarks (hidden until "Reveal quarks" is on) */
+    const flavors = type === 'proton' ? ['up', 'up', 'down'] : ['up', 'down', 'down'];
+    const colorOrder = shuffle([0, 1, 2]);
+    const qGroup = new THREE.Group();
+    qGroup.visible = false;
+    mesh.add(qGroup);
+    const qMeshes = flavors.map((flavor, k) => {
+      const qm = new THREE.MeshStandardMaterial({
+        color: COLORS[flavor], roughness: 0.3, emissive: COLORS[flavor], emissiveIntensity: 0.35,
+      });
+      a.disposables.push(qm);
+      const q = new THREE.Mesh(GEO.quark, qm);
+      const ang = (k / 3) * Math.PI * 2;
+      q.userData = {
+        kind: flavor, colorCharge: COLOR_CHARGES[colorOrder[k]], parentType: type,
+        parentIndex: index, parentTotal: mesh.userData.total,
+        ang, tilt: Math.random() * Math.PI, phase: Math.random() * 10, hoverScale: 1, targetScale: 1,
+      };
+      qGroup.add(q);
+      a.quarks.push(q);
+      return q;
+    });
+    const gGeo = new THREE.BufferGeometry();
+    gGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(18), 3));
+    const gMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false });
+    a.disposables.push(gGeo, gMat);
+    const gl = new THREE.LineSegments(gGeo, gMat);
+    qGroup.add(gl);
+    a.gluons.push({ line: gl, quarks: qMeshes, group: qGroup });
+  });
+
+  /* ---- Electron shells ---- */
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  const up = new THREE.Vector3(0, 1, 0);
+
+  el.shells.forEach((count, si) => {
+    const n = si + 1;
+    const radius = nucleusRadius + 2.4 + si * 2.25;
+    a.outerRadius = radius;
+    const planes = Math.ceil(count / 2);
+    const states = electronStates(n, count);
+    const omega = 2.4 / Math.pow(radius, 0.85);
+    let eIdx = 0;
+
+    for (let p = 0; p < planes; p++) {
+      // Spread orbital planes evenly using a Fibonacci hemisphere
+      const y = planes === 1 ? 0.82 : 1 - (p + 0.5) / planes;
+      const r = Math.sqrt(1 - y * y);
+      const phi = p * golden + si * 1.3;
+      const normal = new THREE.Vector3(Math.cos(phi) * r, y, Math.sin(phi) * r).normalize();
+      const q = new THREE.Quaternion().setFromUnitVectors(up, normal);
+
+      // Orbit ring
+      const pts = [];
+      for (let k = 0; k <= 160; k++) {
+        const t = (k / 160) * Math.PI * 2;
+        pts.push(new THREE.Vector3(Math.cos(t) * radius, 0, Math.sin(t) * radius).applyQuaternion(q));
+      }
+      const rGeo = new THREE.BufferGeometry().setFromPoints(pts);
+      const rMat = new THREE.LineBasicMaterial({ color: 0x3a4250, transparent: true, opacity: 0.55, depthWrite: false });
+      a.disposables.push(rGeo, rMat);
+      const ring = new THREE.Line(rGeo, rMat);
+      group.add(ring);
+      a.rings.push(ring);
+
+      const inPlane = Math.min(2, count - p * 2);
+      const startAngle = Math.random() * Math.PI * 2;
+      for (let e = 0; e < inPlane; e++) {
+        const st = states[eIdx++];
+        const mat = new THREE.MeshStandardMaterial({
+          color: COLORS.electron, emissive: COLORS.electron, emissiveIntensity: 1.1, roughness: 0.2,
+        });
+        a.disposables.push(mat);
+        const mesh = new THREE.Mesh(GEO.electron, mat);
+
+        const sMat = new THREE.SpriteMaterial({ map: glowTex, color: COLORS.electron, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+        a.disposables.push(sMat);
+        const glow = new THREE.Sprite(sMat);
+        glow.scale.setScalar(1.25);
+        mesh.add(glow);
+
+        // Trail drawn as a fading arc behind the electron
+        const TN = 56;
+        const tGeo = new THREE.BufferGeometry();
+        tGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TN * 3), 3));
+        const cols = new Float32Array(TN * 3);
+        for (let k = 0; k < TN; k++) {
+          const f = Math.pow(1 - k / TN, 2.2) * 0.9;
+          cols[k * 3] = COLORS.electron.r * f; cols[k * 3 + 1] = COLORS.electron.g * f; cols[k * 3 + 2] = COLORS.electron.b * f;
+        }
+        tGeo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+        const tMat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+        a.disposables.push(tGeo, tMat);
+        const trail = new THREE.Line(tGeo, tMat);
+        trail.frustumCulled = false;
+        group.add(trail);
+
+        mesh.userData = {
+          kind: 'electron', shell: n, shellCount: count, shellsTotal: el.shells.length,
+          index: eIdx, orbital: st.orbital, spin: st.spin,
+          q, radius, omega, theta: startAngle + e * Math.PI,
+          ring, trail, TN, hoverScale: 1, targetScale: 1,
+        };
+        group.add(mesh);
+        a.electrons.push(mesh);
+      }
+    }
+
+    // Probability cloud for this shell
+    const cn = 900 + count * 380;
+    const cPos = new Float32Array(cn * 3);
+    for (let k = 0; k < cn; k++) {
+      const rr = radius + gauss() * (0.45 + si * 0.12);
+      const v = randomDir().multiplyScalar(Math.max(nucleusRadius + 0.6, rr));
+      cPos[k * 3] = v.x; cPos[k * 3 + 1] = v.y; cPos[k * 3 + 2] = v.z;
+    }
+    const cGeo = new THREE.BufferGeometry();
+    cGeo.setAttribute('position', new THREE.BufferAttribute(cPos, 3));
+    const cMat = new THREE.PointsMaterial({ size: 0.09, map: glowTex, color: COLORS.electron, transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false });
+    a.disposables.push(cGeo, cMat);
+    const cloud = new THREE.Points(cGeo, cMat);
+    cloud.userData.spin = (si % 2 ? -1 : 1) * 0.03;
+    group.add(cloud);
+    a.clouds.push(cloud);
+  });
+
+  a.nucleusRadius = nucleusRadius;
+  core.distance = nucleusRadius * 6 + 6;
+  group.scale.setScalar(0.001);
+  scene.add(group);
+  return a;
+}
+
+function disposeAtom(a) {
+  scene.remove(a.group);
+  a.disposables.forEach(d => d.dispose());
+}
+
+function applyToggles() {
+  if (!atom) return;
+  atom.rings.forEach(r => (r.visible = state.orbits));
+  atom.electrons.forEach(e => (e.userData.trail.visible = state.trails));
+  atom.clouds.forEach(c => (c.visible = state.cloud));
+  atom.nucleons.forEach(n => {
+    n.material.opacity = state.quarks ? 0.14 : 1;
+    n.material.depthWrite = !state.quarks;
+    n.material.needsUpdate = true;
+  });
+  atom.gluons.forEach(g => (g.group.visible = state.quarks));
+  document.getElementById('legend').classList.toggle('quarks', state.quarks);
+}
+
+/* ============================================================
+   UI
+   ============================================================ */
+const $ = id => document.getElementById(id);
+const tilesEl = $('tiles');
+ELEMENTS.forEach(el => {
+  const b = document.createElement('button');
+  b.className = 'tile';
+  b.innerHTML = `<b>${el.sym}</b><span class="mono">${el.Z}</span>`;
+  b.title = el.name;
+  b.addEventListener('click', () => setElement(el));
+  el._tile = b;
+  tilesEl.appendChild(b);
+});
+
+let camTargetDist = null;
+function setElement(el) {
+  currentEl = el;
+  ELEMENTS.forEach(e => e._tile.classList.toggle('active', e === el));
+  $('elZ').textContent = el.Z;
+  $('elSym').textContent = el.sym;
+  $('elName').textContent = el.name;
+  $('elCat').textContent = el.cat;
+  $('sP').textContent = el.Z;
+  $('sN').textContent = el.N;
+  $('sE').textContent = el.Z;
+  $('sM').textContent = `${el.mass} u`;
+  $('sS').textContent = el.shells.join(' · ');
+  $('sI').textContent = `${el.sym}-${el.Z + el.N}`;
+  $('sC').textContent = el.config;
+
+  if (atom) disposeAtom(atom);
+  hovered = null; hideTip();
+  atom = buildAtom(el);
+  applyToggles();
+  camTargetDist = atom.outerRadius * 2.6 + 5;
+}
+
+function bindToggle(id, keyName) {
+  $(id).addEventListener('change', e => { state[keyName] = e.target.checked; applyToggles(); });
+}
+bindToggle('tOrbits', 'orbits');
+bindToggle('tTrails', 'trails');
+bindToggle('tCloud', 'cloud');
+bindToggle('tQuarks', 'quarks');
+$('speed').addEventListener('input', e => {
+  state.speed = parseFloat(e.target.value);
+  $('speedVal').textContent = state.speed.toFixed(1) + '×';
+});
+$('resetBtn').addEventListener('click', () => {
+  controls.target.set(0, 0, 0);
+  const d = atom ? atom.outerRadius * 2.6 + 5 : 20;
+  camera.position.set(0.5, 0.35, 0.9).normalize().multiplyScalar(d);
+  camTargetDist = null;
+});
+
+/* ============================================================
+   Tooltip content
+   ============================================================ */
+function infoFor(obj) {
+  const u = obj.userData;
+  const el = currentEl;
+  switch (u.kind) {
+    case 'proton':
+      return {
+        color: CSS.proton, title: 'Proton', sub: 'Baryon · Nucleon · Composite',
+        desc: `A positively charged particle in the nucleus. Its count, the atomic number Z = ${el.Z}, is what makes this atom ${el.name.toLowerCase()}.`,
+        rows: [
+          ['Charge', '+1 e  (+1.602×10⁻¹⁹ C)'],
+          ['Mass', '938.272 MeV/c²'],
+          ['', '1.6726×10⁻²⁷ kg · 1.00728 u'],
+          ['Spin', '½  (fermion)'],
+          ['Quark content', 'u u d'],
+          ['Radius', '≈ 0.84 fm'],
+          ['Lifetime', 'Stable  (> 10³⁴ years)'],
+        ],
+        foot: `Nucleus · Proton ${ordinal(u.index, u.total)}`,
+      };
+    case 'neutron':
+      return {
+        color: CSS.neutron, title: 'Neutron', sub: 'Baryon · Nucleon · Composite',
+        desc: `An electrically neutral nucleon. Neutrons add mass and, through the strong nuclear force, help bind protons together. ${el.N} neutrons make this the ${el.sym}-${el.Z + el.N} isotope.`,
+        rows: [
+          ['Charge', '0'],
+          ['Mass', '939.565 MeV/c²'],
+          ['', '1.6749×10⁻²⁷ kg · 1.00866 u'],
+          ['Spin', '½  (fermion)'],
+          ['Quark content', 'u d d'],
+          ['Radius', '≈ 0.8 fm'],
+          ['Lifetime', 'Stable when bound · ≈ 879 s free'],
+        ],
+        foot: `Nucleus · Neutron ${ordinal(u.index, u.total)}`,
+      };
+    case 'electron': {
+      const valence = u.shell === u.shellsTotal;
+      return {
+        color: CSS.electron, title: 'Electron', sub: 'Lepton · Elementary particle',
+        desc: valence
+          ? 'A valence electron in the outermost shell. These electrons determine how the atom bonds and reacts with other atoms.'
+          : 'An inner-shell (core) electron. It is held tightly by the nucleus and shields outer electrons from the full nuclear charge.',
+        rows: [
+          ['Charge', '−1 e  (−1.602×10⁻¹⁹ C)'],
+          ['Mass', '0.511 MeV/c²'],
+          ['', '9.109×10⁻³¹ kg · 1/1836 of a proton'],
+          ['Shell', `${SHELL_LETTERS[u.shell - 1]}  (n = ${u.shell})`],
+          ['Orbital', u.orbital],
+          ['Spin projection', u.spin],
+          ['Shell occupancy', `${u.shellCount} / ${2 * u.shell * u.shell}`],
+        ],
+        foot: `Electron cloud · Shell ${u.shell} · ${valence ? 'Valence' : 'Core'} electron`,
+      };
+    }
+    case 'up':
+    case 'down': {
+      const isUp = u.kind === 'up';
+      const parentName = u.parentType === 'proton' ? 'Proton' : 'Neutron';
+      return {
+        color: isUp ? CSS.up : CSS.down,
+        title: isUp ? 'Up quark' : 'Down quark',
+        sub: 'Quark · Elementary · 1st generation',
+        desc: 'Quarks are bound together by gluons and are never found in isolation. Only about 1% of a nucleon's mass comes from its quarks; the rest is energy of the gluon field holding them together.',
+        rows: [
+          ['Charge', isUp ? '+⅔ e' : '−⅓ e'],
+          ['Mass', isUp ? '≈ 2.16 MeV/c²' : '≈ 4.67 MeV/c²'],
+          ['Spin', '½  (fermion)'],
+          ['Color charge', u.colorCharge],
+          ['Baryon number', '⅓'],
+          ['Interactions', 'Strong · EM · Weak · Gravity'],
+        ],
+        foot: `Inside ${parentName} ${ordinal(u.parentIndex, u.parentTotal)}`,
+      };
+    }
+  }
+  return null;
+}
+
+const tip = $('tip');
+let tipKey = null;
+function showTip(obj) {
+  if (tipKey !== obj.uuid) {
+    const info = infoFor(obj);
+    if (!info) return;
+    $('tipDot').style.background = info.color;
+    $('tipTitle').textContent = info.title;
+    $('tipSub').textContent = info.sub;
+    $('tipDesc').textContent = info.desc;
+    $('tipRows').innerHTML = info.rows
+      .map(([k, v]) => `<div class="r"><span>${k}</span><span class="mono">${v}</span></div>`)
+      .join('');
+    $('tipFoot').textContent = info.foot || '';
+    tipKey = obj.uuid;
+  }
+  tip.classList.add('show');
+  positionTip();
+}
+function hideTip() { tip.classList.remove('show'); tipKey = null; }
+function positionTip() {
+  const pad = 16, w = tip.offsetWidth, h = tip.offsetHeight;
+  let x = mouse.clientX + 18, y = mouse.clientY + 18;
+  if (x + w + pad > window.innerWidth) x = mouse.clientX - w - 18;
+  if (y + h + pad > window.innerHeight) y = window.innerHeight - h - pad;
+  tip.style.left = Math.max(pad, x) + 'px';
+  tip.style.top = Math.max(pad, y) + 'px';
+}
+
+/* ============================================================
+   Interaction
+   ============================================================ */
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2(9, 9);
+const mouse = { clientX: 0, clientY: 0, inside: false, down: false };
+let hovered = null;
+
+renderer.domElement.addEventListener('pointermove', e => {
+  mouse.clientX = e.clientX; mouse.clientY = e.clientY; mouse.inside = true;
+  ndc.x = (e.clientX / window.innerWidth) * 2 - 1;
+  ndc.y = -(e.clientY / window.innerHeight) * 2 + 1;
+});
+renderer.domElement.addEventListener('pointerleave', () => { mouse.inside = false; });
+renderer.domElement.addEventListener('pointerdown', () => { mouse.down = true; });
+window.addEventListener('pointerup', () => { mouse.down = false; });
+
+function pick() {
+  if (!atom || !mouse.inside || mouse.down) return null;
+  raycaster.setFromCamera(ndc, camera);
+  const primary = state.quarks ? [...atom.quarks, ...atom.electrons] : atom.electrons;
+  let hits = raycaster.intersectObjects(primary, false);
+  if (hits.length) return hits[0].object;
+  hits = raycaster.intersectObjects(atom.nucleons, false);
+  return hits.length ? hits[0].object : null;
+}
+
+function setHovered(obj) {
+  if (hovered === obj) return;
+  if (hovered) {
+    hovered.userData.targetScale = 1;
+    if (hovered.userData.kind === 'proton' || hovered.userData.kind === 'neutron') hovered.material.emissiveIntensity = 0;
+    if (hovered.userData.ring) { hovered.userData.ring.material.color.set(0x3a4250); hovered.userData.ring.material.opacity = 0.55; }
+  }
+  hovered = obj;
+  if (obj) {
+    const k = obj.userData.kind;
+    obj.userData.targetScale = k === 'electron' ? 1.7 : k === 'up' || k === 'down' ? 1.5 : 1.12;
+    if (k === 'proton' || k === 'neutron') obj.material.emissiveIntensity = 0.35;
+    if (obj.userData.ring) { obj.userData.ring.material.color.copy(COLORS.electron); obj.userData.ring.material.opacity = 0.9; }
+    renderer.domElement.style.cursor = 'pointer';
+    showTip(obj);
+  } else {
+    renderer.domElement.style.cursor = mouse.down ? 'grabbing' : 'grab';
+    hideTip();
+  }
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+/* ============================================================
+   Animation loop
+   ============================================================ */
+const clock = new THREE.Clock();
+const v3 = new THREE.Vector3();
+let timeScale = 1;
+let elapsed = 0;
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  // Slow everything down while inspecting a particle so it's easy to read
+  const targetTS = hovered ? 0.06 : 1;
+  timeScale += (targetTS - timeScale) * Math.min(1, dt * 8);
+  const sdt = dt * timeScale * state.speed;
+  elapsed += sdt;
+
+  if (atom) {
+    // Entrance animation
+    atom.appear = Math.min(1, atom.appear + dt * 1.6);
+    const s = 1 - Math.pow(1 - atom.appear, 3);
+    atom.group.scale.setScalar(Math.max(0.001, s));
+
+    // Nucleus: slow tumble + gentle vibration
+    atom.nucleus.rotation.y += sdt * 0.25;
+    atom.nucleus.rotation.x += sdt * 0.08;
+    for (const n of atom.nucleons) {
+      const u = n.userData;
+      const j = 0.025;
+      n.position.set(
+        u.base.x + Math.sin(elapsed * 9 + u.phase) * j,
+        u.base.y + Math.sin(elapsed * 11 + u.phase * 1.7) * j,
+        u.base.z + Math.sin(elapsed * 10 + u.phase * 2.3) * j,
+      );
+      u.hoverScale += (u.targetScale - u.hoverScale) * Math.min(1, dt * 12);
+      n.scale.setScalar(u.hoverScale);
+    }
+
+    // Quarks and gluon bonds
+    if (state.quarks) {
+      for (const g of atom.gluons) {
+        const arr = g.line.geometry.attributes.position.array;
+        g.quarks.forEach(q => {
+          const u = q.userData;
+          const a = u.ang + elapsed * 2.2;
+          const r = 0.22 + Math.sin(elapsed * 6 + u.phase) * 0.04;
+          q.position.set(Math.cos(a) * r, Math.sin(elapsed * 3 + u.phase) * 0.08, Math.sin(a) * r);
+          q.position.applyAxisAngle(v3.set(1, 0, 0), u.tilt);
+          u.hoverScale += (u.targetScale - u.hoverScale) * Math.min(1, dt * 12);
+          q.scale.setScalar(u.hoverScale);
+        });
+        const [a, b, c] = g.quarks.map(q => q.position);
+        arr.set([a.x, a.y, a.z, b.x, b.y, b.z, b.x, b.y, b.z, c.x, c.y, c.z, c.x, c.y, c.z, a.x, a.y, a.z]);
+        g.line.geometry.attributes.position.needsUpdate = true;
+        g.line.material.opacity = 0.25 + Math.sin(elapsed * 8) * 0.1;
+      }
+    }
+
+    // Electrons
+    for (const e of atom.electrons) {
+      const u = e.userData;
+      u.theta += u.omega * sdt;
+      e.position.set(Math.cos(u.theta) * u.radius, 0, Math.sin(u.theta) * u.radius).applyQuaternion(u.q);
+      u.hoverScale += (u.targetScale - u.hoverScale) * Math.min(1, dt * 12);
+      e.scale.setScalar(u.hoverScale);
+
+      if (state.trails) {
+        const arr = u.trail.geometry.attributes.position.array;
+        const step = 0.075 / Math.sqrt(u.radius) * 1.6;
+        for (let k = 0; k < u.TN; k++) {
+          const t = u.theta - k * step;
+          v3.set(Math.cos(t) * u.radius, 0, Math.sin(t) * u.radius).applyQuaternion(u.q);
+          arr[k * 3] = v3.x; arr[k * 3 + 1] = v3.y; arr[k * 3 + 2] = v3.z;
+        }
+        u.trail.geometry.attributes.position.needsUpdate = true;
+      }
+    }
+
+    // Clouds
+    if (state.cloud) for (const c of atom.clouds) c.rotation.y += c.userData.spin * sdt * 10;
+  }
+
+  // Smoothly fit camera when switching elements
+  if (camTargetDist !== null) {
+    const d = camera.position.distanceTo(controls.target);
+    const nd = d + (camTargetDist - d) * Math.min(1, dt * 3);
+    v3.subVectors(camera.position, controls.target).setLength(nd);
+    camera.position.copy(controls.target).add(v3);
+    if (Math.abs(nd - camTargetDist) < 0.02) camTargetDist = null;
+  }
+
+  controls.update();
+  setHovered(pick());
+  if (hovered) positionTip();
+  renderer.render(scene, camera);
+}
+
+// Stop auto-zoom as soon as the user takes control
+controls.addEventListener('start', () => { camTargetDist = null; });
+
+renderer.domElement.style.cursor = 'grab';
+setElement(currentEl);
+camera.position.setLength(camTargetDist);
+camTargetDist = null;
+animate();
+</script>
+</body>
+</html>
