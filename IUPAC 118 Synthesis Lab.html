@@ -1,0 +1,1496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IUPAC 118 Synthesis Lab — Interactive Chemical Combination Laboratory</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter & JetBrains Mono Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-canvas: #FFFFFF;
+      --bg-surface: #F8FAFC;
+      --border-hairline: #E2E8F0;
+      --ink-primary: #0F172A;
+      --ink-secondary: #475569;
+      --ink-muted: #64748B;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-canvas);
+      color: var(--ink-primary);
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    .font-mono-num {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Subtle clinical technical dot grid for the synthesis chamber */
+    .chamber-grid {
+      background-color: #FFFFFF;
+      background-image: radial-gradient(#CBD5E1 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    /* Element tile micro-elevation and crisp transitions */
+    .el-tile {
+      transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 160ms cubic-bezier(0.22, 1, 0.36, 1),
+                  border-color 160ms ease,
+                  background-color 160ms ease;
+    }
+    .el-tile:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.08), 0 2px 4px -2px rgba(15, 23, 42, 0.04);
+      z-index: 10;
+    }
+    .el-tile:active {
+      transform: translateY(0px) scale(0.98);
+    }
+    .el-tile-selected {
+      box-shadow: 0 0 0 2px #0F172A !important;
+      background-color: #F8FAFC !important;
+    }
+
+    /* Dropzone highlight */
+    .drop-active {
+      box-shadow: inset 0 0 0 2px #0F172A;
+      background-color: #F8FAFC;
+    }
+
+    /* Periodic table 18-column grid */
+    .ptable-grid {
+      display: grid;
+      grid-template-columns: repeat(18, minmax(46px, 1fr));
+      gap: 4px;
+    }
+
+    /* Clean custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F8FAFC;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94A3B8;
+    }
+
+    /* Reduced motion compliance */
+    @media (prefers-reduced-motion: reduce) {
+      .el-tile {
+        transition: none;
+      }
+      .el-tile:hover {
+        transform: none;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-white text-slate-900 selection:bg-slate-900 selection:text-white">
+
+  <!-- 1. TOP LAB HEADER BAR -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-4 lg:px-6 py-3">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <!-- Lab Branding -->
+      <div class="flex items-center gap-3">
+        <div class="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center font-mono-num text-xs font-semibold tracking-tight">
+          118
+        </div>
+        <div>
+          <h1 class="text-sm sm:text-base font-semibold tracking-tight text-slate-900 leading-none">
+            IUPAC 118 Synthesis Lab
+          </h1>
+          <p class="text-[11px] text-slate-500 mt-0.5 font-mono-num">
+            DETERMINISTIC STOICHIOMETRY &amp; ORBITAL DYNAMICS
+          </p>
+        </div>
+      </div>
+
+      <!-- Quick-Load Presets & Controls -->
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="text-[11px] uppercase tracking-wider text-slate-400 font-medium mr-1 hidden xl:inline">Presets:</span>
+        <button data-preset="H2O" class="preset-btn px-2.5 py-1.5 text-xs font-mono-num font-medium rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:border-slate-300 text-slate-700 transition">H<sub>2</sub>O</button>
+        <button data-preset="NaCl" class="preset-btn px-2.5 py-1.5 text-xs font-mono-num font-medium rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:border-slate-300 text-slate-700 transition">NaCl</button>
+        <button data-preset="H2SO4" class="preset-btn px-2.5 py-1.5 text-xs font-mono-num font-medium rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:border-slate-300 text-slate-700 transition">H<sub>2</sub>SO<sub>4</sub></button>
+        <button data-preset="Fe2O3" class="preset-btn px-2.5 py-1.5 text-xs font-mono-num font-medium rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:border-slate-300 text-slate-700 transition">Fe<sub>2</sub>O<sub>3</sub></button>
+        <button data-preset="CH4" class="preset-btn px-2.5 py-1.5 text-xs font-mono-num font-medium rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:border-slate-300 text-slate-700 transition">CH<sub>4</sub></button>
+        <button data-preset="UF6" class="preset-btn px-2.5 py-1.5 text-xs font-mono-num font-medium rounded-md border border-amber-200 bg-amber-50/60 hover:bg-amber-100/70 text-amber-900 transition">UF<sub>6</sub></button>
+        <button data-preset="HeNe" class="preset-btn px-2.5 py-1.5 text-xs font-mono-num font-medium rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 hover:border-slate-300 text-slate-700 transition">He + Ne</button>
+
+        <div class="h-5 w-px bg-slate-200 mx-1 hidden sm:block"></div>
+
+        <button id="clearChamberBtn" class="px-3 py-1.5 text-xs font-medium rounded-md border border-slate-200 bg-white hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 text-slate-600 transition">
+          Clear Chamber
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 2. MAIN WORKSPACE SPLIT -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 lg:px-6 py-4 flex flex-col gap-4">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+
+      <!-- CENTRAL SYNTHESIS CHAMBER (Left/Center 8 cols) -->
+      <section id="chamberContainer" class="lg:col-span-8 flex flex-col rounded-xl border border-slate-200 bg-white overflow-hidden relative min-h-[420px] sm:min-h-[480px]">
+        <!-- Chamber Top Status Strip -->
+        <div class="flex items-center justify-between px-4 py-2.5 border-b border-slate-100 bg-white/90 z-10">
+          <div class="flex items-center gap-2">
+            <span id="chamberStatusDot" class="w-2 h-2 rounded-full bg-slate-300"></span>
+            <span id="chamberStatusText" class="text-xs font-mono-num font-medium text-slate-500 uppercase tracking-wider">
+              CHAMBER STANDBY — SELECT OR DRAG ELEMENTS
+            </span>
+          </div>
+          <div class="flex items-center gap-3 text-[11px] font-mono-num text-slate-400">
+            <span id="atomCountLabel">0 ATOMS STAGED</span>
+          </div>
+        </div>
+
+        <!-- Interactive Canvas Stage -->
+        <div id="canvasWrapper" class="relative flex-1 chamber-grid w-full min-h-[300px] select-none">
+          <canvas id="synthesisCanvas" class="block w-full h-full"></canvas>
+
+          <!-- Empty State Overlay -->
+          <div id="emptyStateOverlay" class="pointer-events-none absolute inset-0 flex flex-col items-center justify-center p-6 text-center transition-opacity duration-200">
+            <div class="w-12 h-12 rounded-full border border-dashed border-slate-300 flex items-center justify-center mb-3 bg-white/80">
+              <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="3"></circle>
+                <ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(30 12 12)"></ellipse>
+                <ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(-30 12 12)"></ellipse>
+              </svg>
+            </div>
+            <p class="text-sm font-medium text-slate-700">Reaction Stage Ready</p>
+            <p class="text-xs text-slate-500 mt-1 max-w-xs">
+              Click or drag any of the 118 elements below into the chamber, or select a preset above to run a synthesis.
+            </p>
+          </div>
+        </div>
+
+        <!-- Bottom Floating Control Bar -->
+        <div class="border-t border-slate-200 bg-slate-50/90 px-4 py-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 z-10">
+          <!-- Staged Element Pills -->
+          <div id="stagedPills" class="flex flex-wrap items-center gap-2 min-h-[34px] flex-1">
+            <span class="text-xs text-slate-400 italic">No elements staged</span>
+          </div>
+
+          <!-- Auto-Balance Toggle + Synthesize Button -->
+          <div class="flex items-center justify-end gap-3 shrink-0">
+            <label class="inline-flex items-center gap-2 cursor-pointer select-none text-xs font-medium text-slate-600">
+              <input id="autoBalanceToggle" type="checkbox" checked class="w-4 h-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900 accent-slate-900" />
+              <span>Auto-Balance</span>
+            </label>
+            <button id="synthesizeBtn" disabled class="px-4 py-2 rounded-lg text-xs font-semibold tracking-wide uppercase bg-slate-900 text-white hover:bg-slate-800 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed transition shadow-sm">
+              Synthesize
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TELEMETRY & STRUCTURAL INSPECTOR (Right 4 cols) -->
+      <aside class="lg:col-span-4 rounded-xl border border-slate-200 bg-slate-50/60 flex flex-col overflow-hidden">
+        <div class="px-4 py-2.5 border-b border-slate-200 bg-white flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-700">Telemetry &amp; Structural Inspector</h2>
+          <span class="text-[11px] font-mono-num text-slate-400">STP 298.15 K</span>
+        </div>
+
+        <div id="inspectorBody" class="p-4 flex-1 flex flex-col gap-4 overflow-y-auto">
+          <!-- Verification Status Badge -->
+          <div class="flex items-center justify-between gap-2">
+            <span id="statusBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono-num font-semibold border border-slate-200 bg-white text-slate-500">
+              AWAITING SYNTHESIS
+            </span>
+            <span id="radioactiveBadge" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono-num font-semibold bg-amber-100 text-amber-900 border border-amber-300">
+              ☢ RADIOACTIVE
+            </span>
+          </div>
+
+          <!-- Formula & Nomenclature -->
+          <div class="bg-white rounded-lg border border-slate-200 p-4">
+            <div class="text-[11px] font-mono-num uppercase tracking-wider text-slate-400">Chemical Formula</div>
+            <div id="resultFormula" class="text-3xl font-mono-num font-semibold text-slate-900 mt-1 tracking-tight min-h-[38px]">
+              —
+            </div>
+            <div id="resultIupac" class="text-sm font-semibold text-slate-800 mt-2">No compound synthesized</div>
+            <div id="resultCommon" class="text-xs text-slate-500 mt-0.5">Stage elements and press Synthesize</div>
+          </div>
+
+          <!-- Key Metrics Grid -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <div class="bg-white rounded-lg border border-slate-200 p-3">
+              <div class="text-[10px] font-mono-num uppercase tracking-wider text-slate-400">Molar Mass</div>
+              <div class="mt-1 flex items-baseline gap-1">
+                <span id="metricMolarMass" class="text-lg font-mono-num font-semibold text-slate-900">0.00</span>
+                <span class="text-[11px] font-mono-num text-slate-500">g/mol</span>
+              </div>
+            </div>
+            <div class="bg-white rounded-lg border border-slate-200 p-3">
+              <div class="text-[10px] font-mono-num uppercase tracking-wider text-slate-400">Electronegativity Δχ</div>
+              <div class="mt-1 flex items-baseline gap-1">
+                <span id="metricDeltaEn" class="text-lg font-mono-num font-semibold text-slate-900">0.00</span>
+                <span class="text-[11px] font-mono-num text-slate-500">Pauling</span>
+              </div>
+            </div>
+            <div class="bg-white rounded-lg border border-slate-200 p-3">
+              <div class="text-[10px] font-mono-num uppercase tracking-wider text-slate-400">Bond Classification</div>
+              <div id="metricBondType" class="text-xs font-semibold text-slate-800 mt-1.5">—</div>
+            </div>
+            <div class="bg-white rounded-lg border border-slate-200 p-3">
+              <div class="text-[10px] font-mono-num uppercase tracking-wider text-slate-400">State / Reaction</div>
+              <div id="metricStateRxn" class="text-xs font-semibold text-slate-800 mt-1.5">—</div>
+            </div>
+          </div>
+
+          <!-- Molecular Geometry & Electron Shell Summary -->
+          <div class="bg-white rounded-lg border border-slate-200 p-3.5">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-[10px] font-mono-num uppercase tracking-wider text-slate-400">Geometry &amp; Valence Shells</span>
+              <span id="metricGeometry" class="text-[11px] font-mono-num font-medium text-slate-700">—</span>
+            </div>
+            <div id="shellSummaryContainer" class="flex flex-wrap gap-2 text-xs text-slate-500">
+              <span class="text-slate-400 text-xs">Electron shell configurations will appear here.</span>
+            </div>
+          </div>
+
+          <!-- Safety & Chemical Properties Note -->
+          <div class="bg-white rounded-lg border border-slate-200 p-3.5">
+            <div class="text-[10px] font-mono-num uppercase tracking-wider text-slate-400 mb-1">Safety &amp; Properties</div>
+            <p id="resultNotes" class="text-xs text-slate-600 leading-relaxed">
+              Combine any elements from the 118-element matrix below to inspect deterministic bonding, stoichiometry, and thermodynamic behavior.
+            </p>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- 3. BOTTOM ELEMENT SELECTOR MATRIX -->
+    <section class="rounded-xl border border-slate-200 bg-white overflow-hidden">
+      <!-- Controls Bar -->
+      <div class="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <!-- Search & View Toggle -->
+        <div class="flex items-center gap-2.5 flex-1 max-w-md">
+          <div class="relative flex-1">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="8"></circle>
+              <path d="m21 21-4.3-4.3"></path>
+            </svg>
+            <input id="elementSearch" type="text" placeholder="Search 118 elements (name, symbol, or Z)..." class="w-full pl-9 pr-3 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-slate-400 text-slate-900 placeholder:text-slate-400" />
+          </div>
+          <div class="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 shrink-0">
+            <button id="viewTableBtn" class="px-2.5 py-1 text-[11px] font-medium rounded-md bg-slate-900 text-white transition">Periodic Table</button>
+            <button id="viewGridBtn" class="px-2.5 py-1 text-[11px] font-medium rounded-md text-slate-600 hover:text-slate-900 transition">Compact Grid</button>
+          </div>
+        </div>
+
+        <!-- Category Filter Pills -->
+        <div id="categoryFilters" class="flex flex-wrap items-center gap-1.5">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+
+      <!-- Matrix Viewport -->
+      <div class="p-4 overflow-x-auto bg-white">
+        <div id="elementMatrix" class="min-w-[880px]">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- APPLICATION SCRIPT -->
+  <script>
+    (() => {
+      'use strict';
+
+      /* =========================================================================
+       * 1. IUPAC CATEGORY DEFINITIONS (10 Categories, WCAG-compliant accents)
+       * ========================================================================= */
+      const CATEGORIES = [
+        { id: 0, key: 'alkali',     label: 'Alkali Metals',       stripe: '#DC2626', bg: '#FEF2F2', border: '#FECACA', text: '#991B1B' },
+        { id: 1, key: 'alkaline',   label: 'Alkaline Earth',      stripe: '#EA580C', bg: '#FFF7ED', border: '#FED7AA', text: '#9A3412' },
+        { id: 2, key: 'transition', label: 'Transition Metals',   stripe: '#D97706', bg: '#FFFBEB', border: '#FDE68A', text: '#92400E' },
+        { id: 3, key: 'post',       label: 'Post-Transition',     stripe: '#0D9488', bg: '#F0FDFA', border: '#99F6E4', text: '#115E59' },
+        { id: 4, key: 'metalloid',  label: 'Metalloids',          stripe: '#0284C7', bg: '#F0F9FF', border: '#BAE6FD', text: '#075985' },
+        { id: 5, key: 'nonmetal',   label: 'Reactive Nonmetals',  stripe: '#2563EB', bg: '#EFF6FF', border: '#BFDBFE', text: '#1E40AF' },
+        { id: 6, key: 'halogen',    label: 'Halogens',            stripe: '#7C3AED', bg: '#F5F3FF', border: '#DDD6FE', text: '#5B21B6' },
+        { id: 7, key: 'noble',      label: 'Noble Gases',         stripe: '#4F46E5', bg: '#EEF2FF', border: '#C7D2FE', text: '#3730A3' },
+        { id: 8, key: 'lanthanide', label: 'Lanthanides',         stripe: '#DB2777', bg: '#FDF2F8', border: '#FBCFE8', text: '#9D174D' },
+        { id: 9, key: 'actinide',   label: 'Actinides',           stripe: '#BE123C', bg: '#FFF1F2', border: '#FECDD3', text: '#881337' }
+      ];
+
+      /* =========================================================================
+       * 2. COMPLETE 118 IUPAC ELEMENTS DATASET
+       * Format: [Z, Symbol, Name, AtomicWeight, PaulingEN, OxidationStates, Shells, CategoryId, Row, Col]
+       * Radioactive: Z >= 84 || Z === 43 (Tc) || Z === 61 (Pm)
+       * ========================================================================= */
+      const RAW_ELEMENTS = [
+        [1,'H','Hydrogen',1.008,2.20,[1,-1],[1],5,1,1],
+        [2,'He','Helium',4.0026,null,[0],[2],7,1,18],
+        [3,'Li','Lithium',6.94,0.98,[1],[2,1],0,2,1],
+        [4,'Be','Beryllium',9.0122,1.57,[2],[2,2],1,2,2],
+        [5,'B','Boron',10.81,2.04,[3],[2,3],4,2,13],
+        [6,'C','Carbon',12.011,2.55,[4,-4,2],[2,4],5,2,14],
+        [7,'N','Nitrogen',14.007,3.04,[-3,3,5],[2,5],5,2,15],
+        [8,'O','Oxygen',15.999,3.44,[-2],[2,6],5,2,16],
+        [9,'F','Fluorine',18.998,3.98,[-1],[2,7],6,2,17],
+        [10,'Ne','Neon',20.180,null,[0],[2,8],7,2,18],
+        [11,'Na','Sodium',22.990,0.93,[1],[2,8,1],0,3,1],
+        [12,'Mg','Magnesium',24.305,1.31,[2],[2,8,2],1,3,2],
+        [13,'Al','Aluminum',26.982,1.61,[3],[2,8,3],3,3,13],
+        [14,'Si','Silicon',28.085,1.90,[4,-4],[2,8,4],4,3,14],
+        [15,'P','Phosphorus',30.974,2.19,[-3,3,5],[2,8,5],5,3,15],
+        [16,'S','Sulfur',32.06,2.58,[-2,4,6],[2,8,6],5,3,16],
+        [17,'Cl','Chlorine',35.45,3.16,[-1,1,3,5,7],[2,8,7],6,3,17],
+        [18,'Ar','Argon',39.948,null,[0],[2,8,8],7,3,18],
+        [19,'K','Potassium',39.098,0.82,[1],[2,8,8,1],0,4,1],
+        [20,'Ca','Calcium',40.078,1.00,[2],[2,8,8,2],1,4,2],
+        [21,'Sc','Scandium',44.956,1.36,[3],[2,8,9,2],2,4,3],
+        [22,'Ti','Titanium',47.867,1.54,[4,3],[2,8,10,2],2,4,4],
+        [23,'V','Vanadium',50.942,1.63,[5,4,3,2],[2,8,11,2],2,4,5],
+        [24,'Cr','Chromium',51.996,1.66,[3,6,2],[2,8,13,1],2,4,6],
+        [25,'Mn','Manganese',54.938,1.55,[2,4,7],[2,8,13,2],2,4,7],
+        [26,'Fe','Iron',55.845,1.83,[3,2],[2,8,14,2],2,4,8],
+        [27,'Co','Cobalt',58.933,1.88,[2,3],[2,8,15,2],2,4,9],
+        [28,'Ni','Nickel',58.693,1.91,[2,3],[2,8,16,2],2,4,10],
+        [29,'Cu','Copper',63.546,1.90,[2,1],[2,8,18,1],2,4,11],
+        [30,'Zn','Zinc',65.38,1.65,[2],[2,8,18,2],2,4,12],
+        [31,'Ga','Gallium',69.723,1.81,[3],[2,8,18,3],3,4,13],
+        [32,'Ge','Germanium',72.630,2.01,[4,2],[2,8,18,4],4,4,14],
+        [33,'As','Arsenic',74.922,2.18,[-3,3,5],[2,8,18,5],4,4,15],
+        [34,'Se','Selenium',78.971,2.55,[-2,4,6],[2,8,18,6],5,4,16],
+        [35,'Br','Bromine',79.904,2.96,[-1,1,5],[2,8,18,7],6,4,17],
+        [36,'Kr','Krypton',83.798,3.00,[0,2],[2,8,18,8],7,4,18],
+        [37,'Rb','Rubidium',85.468,0.82,[1],[2,8,18,8,1],0,5,1],
+        [38,'Sr','Strontium',87.62,0.95,[2],[2,8,18,8,2],1,5,2],
+        [39,'Y','Yttrium',88.906,1.22,[3],[2,8,18,9,2],2,5,3],
+        [40,'Zr','Zirconium',91.224,1.33,[4],[2,8,18,10,2],2,5,4],
+        [41,'Nb','Niobium',92.906,1.60,[5,3],[2,8,18,12,1],2,5,5],
+        [42,'Mo','Molybdenum',95.95,2.16,[6,4],[2,8,18,13,1],2,5,6],
+        [43,'Tc','Technetium',98.0,1.90,[7,4],[2,8,18,13,2],2,5,7],
+        [44,'Ru','Ruthenium',101.07,2.20,[3,4,8],[2,8,18,15,1],2,5,8],
+        [45,'Rh','Rhodium',102.91,2.28,[3],[2,8,18,16,1],2,5,9],
+        [46,'Pd','Palladium',106.42,2.20,[2,4],[2,8,18,18],2,5,10],
+        [47,'Ag','Silver',107.87,1.93,[1],[2,8,18,18,1],2,5,11],
+        [48,'Cd','Cadmium',112.41,1.69,[2],[2,8,18,18,2],2,5,12],
+        [49,'In','Indium',114.82,1.78,[3],[2,8,18,18,3],3,5,13],
+        [50,'Sn','Tin',118.71,1.96,[4,2],[2,8,18,18,4],3,5,14],
+        [51,'Sb','Antimony',121.76,2.05,[-3,3,5],[2,8,18,18,5],4,5,15],
+        [52,'Te','Tellurium',127.60,2.10,[-2,4,6],[2,8,18,18,6],4,5,16],
+        [53,'I','Iodine',126.90,2.66,[-1,1,5,7],[2,8,18,18,7],6,5,17],
+        [54,'Xe','Xenon',131.29,2.60,[0,2,4,6],[2,8,18,18,8],7,5,18],
+        [55,'Cs','Cesium',132.91,0.79,[1],[2,8,18,18,8,1],0,6,1],
+        [56,'Ba','Barium',137.33,0.89,[2],[2,8,18,18,8,2],1,6,2],
+        [57,'La','Lanthanum',138.91,1.10,[3],[2,8,18,18,9,2],8,9,4],
+        [58,'Ce','Cerium',140.12,1.12,[3,4],[2,8,18,19,9,2],8,9,5],
+        [59,'Pr','Praseodymium',140.91,1.13,[3],[2,8,18,21,8,2],8,9,6],
+        [60,'Nd','Neodymium',144.24,1.14,[3],[2,8,18,22,8,2],8,9,7],
+        [61,'Pm','Promethium',145.0,1.13,[3],[2,8,18,23,8,2],8,9,8],
+        [62,'Sm','Samarium',150.36,1.17,[3,2],[2,8,18,24,8,2],8,9,9],
+        [63,'Eu','Europium',151.96,1.20,[3,2],[2,8,18,25,8,2],8,9,10],
+        [64,'Gd','Gadolinium',157.25,1.20,[3],[2,8,18,25,9,2],8,9,11],
+        [65,'Tb','Terbium',158.93,1.20,[3],[2,8,18,27,8,2],8,9,12],
+        [66,'Dy','Dysprosium',162.50,1.22,[3],[2,8,18,28,8,2],8,9,13],
+        [67,'Ho','Holmium',164.93,1.23,[3],[2,8,18,29,8,2],8,9,14],
+        [68,'Er','Erbium',167.26,1.24,[3],[2,8,18,30,8,2],8,9,15],
+        [69,'Tm','Thulium',168.93,1.25,[3],[2,8,18,31,8,2],8,9,16],
+        [70,'Yb','Ytterbium',173.05,1.10,[3,2],[2,8,18,32,8,2],8,9,17],
+        [71,'Lu','Lutetium',174.97,1.27,[3],[2,8,18,32,9,2],8,9,18],
+        [72,'Hf','Hafnium',178.49,1.30,[4],[2,8,18,32,10,2],2,6,4],
+        [73,'Ta','Tantalum',180.95,1.50,[5],[2,8,18,32,11,2],2,6,5],
+        [74,'W','Tungsten',183.84,2.36,[6,4],[2,8,18,32,12,2],2,6,6],
+        [75,'Re','Rhenium',186.21,1.90,[7,4],[2,8,18,32,13,2],2,6,7],
+        [76,'Os','Osmium',190.23,2.20,[4,8],[2,8,18,32,14,2],2,6,8],
+        [77,'Ir','Iridium',192.22,2.20,[3,4],[2,8,18,32,15,2],2,6,9],
+        [78,'Pt','Platinum',195.08,2.28,[2,4],[2,8,18,32,17,1],2,6,10],
+        [79,'Au','Gold',196.97,2.54,[3,1],[2,8,18,32,18,1],2,6,11],
+        [80,'Hg','Mercury',200.59,2.00,[2,1],[2,8,18,32,18,2],2,6,12],
+        [81,'Tl','Thallium',204.38,1.62,[1,3],[2,8,18,32,18,3],3,6,13],
+        [82,'Pb','Lead',207.2,2.33,[2,4],[2,8,18,32,18,4],3,6,14],
+        [83,'Bi','Bismuth',208.98,2.02,[3,5],[2,8,18,32,18,5],3,6,15],
+        [84,'Po','Polonium',209.0,2.00,[4,2,-2],[2,8,18,32,18,6],3,6,16],
+        [85,'At','Astatine',210.0,2.20,[-1,1],[2,8,18,32,18,7],6,6,17],
+        [86,'Rn','Radon',222.0,null,[0],[2,8,18,32,18,8],7,6,18],
+        [87,'Fr','Francium',223.0,0.70,[1],[2,8,18,32,18,8,1],0,7,1],
+        [88,'Ra','Radium',226.0,0.90,[2],[2,8,18,32,18,8,2],1,7,2],
+        [89,'Ac','Actinium',227.0,1.10,[3],[2,8,18,32,18,9,2],9,10,4],
+        [90,'Th','Thorium',232.04,1.30,[4],[2,8,18,32,18,10,2],9,10,5],
+        [91,'Pa','Protactinium',231.04,1.50,[5,4],[2,8,18,32,20,9,2],9,10,6],
+        [92,'U','Uranium',238.03,1.38,[6,4],[2,8,18,32,21,9,2],9,10,7],
+        [93,'Np','Neptunium',237.0,1.36,[5,4,6],[2,8,18,32,22,9,2],9,10,8],
+        [94,'Pu','Plutonium',244.0,1.28,[4,3,6],[2,8,18,32,24,8,2],9,10,9],
+        [95,'Am','Americium',243.0,1.30,[3,4],[2,8,18,32,25,8,2],9,10,10],
+        [96,'Cm','Curium',247.0,1.30,[3],[2,8,18,32,25,9,2],9,10,11],
+        [97,'Bk','Berkelium',247.0,1.30,[3,4],[2,8,18,32,27,8,2],9,10,12],
+        [98,'Cf','Californium',251.0,1.30,[3],[2,8,18,32,28,8,2],9,10,13],
+        [99,'Es','Einsteinium',252.0,1.30,[3],[2,8,18,32,29,8,2],9,10,14],
+        [100,'Fm','Fermium',257.0,1.30,[3],[2,8,18,32,30,8,2],9,10,15],
+        [101,'Md','Mendelevium',258.0,1.30,[3,2],[2,8,18,32,31,8,2],9,10,16],
+        [102,'No','Nobelium',259.0,1.30,[2,3],[2,8,18,32,32,8,2],9,10,17],
+        [103,'Lr','Lawrencium',266.0,1.30,[3],[2,8,18,32,32,8,3],9,10,18],
+        [104,'Rf','Rutherfordium',267.0,null,[4],[2,8,18,32,32,10,2],2,7,4],
+        [105,'Db','Dubnium',268.0,null,[5],[2,8,18,32,32,11,2],2,7,5],
+        [106,'Sg','Seaborgium',269.0,null,[6],[2,8,18,32,32,12,2],2,7,6],
+        [107,'Bh','Bohrium',270.0,null,[7],[2,8,18,32,32,13,2],2,7,7],
+        [108,'Hs','Hassium',277.0,null,[8],[2,8,18,32,32,14,2],2,7,8],
+        [109,'Mt','Meitnerium',278.0,null,[3],[2,8,18,32,32,15,2],2,7,9],
+        [110,'Ds','Darmstadtium',281.0,null,[2],[2,8,18,32,32,17,1],2,7,10],
+        [111,'Rg','Roentgenium',282.0,null,[3],[2,8,18,32,32,18,1],2,7,11],
+        [112,'Cn','Copernicium',285.0,null,[2],[2,8,18,32,32,18,2],2,7,12],
+        [113,'Nh','Nihonium',286.0,null,[1],[2,8,18,32,32,18,3],3,7,13],
+        [114,'Fl','Flerovium',289.0,null,[2],[2,8,18,32,32,18,4],3,7,14],
+        [115,'Mc','Moscovium',290.0,null,[1,3],[2,8,18,32,32,18,5],3,7,15],
+        [116,'Lv','Livermorium',293.0,null,[2],[2,8,18,32,32,18,6],3,7,16],
+        [117,'Ts','Tennessine',294.0,null,[-1,1],[2,8,18,32,32,18,7],6,7,17],
+        [118,'Og','Oganesson',294.0,null,[0],[2,8,18,32,32,18,8],7,7,18]
+      ];
+
+      const ELEMENTS = RAW_ELEMENTS.map(e => ({
+        z: e[0],
+        symbol: e[1],
+        name: e[2],
+        mass: e[3],
+        en: e[4],
+        ox: e[5],
+        shells: e[6],
+        catId: e[7],
+        cat: CATEGORIES[e[7]],
+        radioactive: e[0] >= 84 || e[0] === 43 || e[0] === 61,
+        row: e[8],
+        col: e[9]
+      }));
+
+      const EL_BY_SYM = Object.fromEntries(ELEMENTS.map(e => [e.symbol, e]));
+
+      /* =========================================================================
+       * 3. CURATED DETERMINISTIC COMPOUND DATABASE (42 Verified Compounds)
+       * ========================================================================= */
+      const CURATED_COMPOUNDS = [
+        { counts:{H:2,O:1}, formula:'H2O', iupac:'Oxidane', common:'Water', state:'Liquid', reaction:'Exothermic', bond:'Polar Covalent', geometry:'Bent (104.5°)', note:'Universal polar solvent with extensive hydrogen bonding network. Essential to terrestrial biochemistry.' },
+        { counts:{Na:1,Cl:1}, formula:'NaCl', iupac:'Sodium chloride', common:'Table Salt / Halite', state:'Solid (Crystalline)', reaction:'Exothermic', bond:'Ionic', geometry:'Face-Centered Cubic Lattice', note:'Highly stable ionic crystal formed by complete valence electron transfer from Na to Cl.' },
+        { counts:{H:2,S:1,O:4}, formula:'H2SO4', iupac:'Sulfuric acid', common:'Oil of Vitriol', state:'Liquid', reaction:'Exothermic', bond:'Polar Covalent', geometry:'Tetrahedral (S center)', note:'Strong diprotic mineral acid and potent dehydrating agent. Highly corrosive; exothermic dilution in water.' },
+        { counts:{Fe:2,O:3}, formula:'Fe2O3', iupac:'Iron(III) oxide', common:'Hematite / Rust', state:'Solid', reaction:'Exothermic', bond:'Ionic', geometry:'Trigonal-Hexagonal Lattice', note:'Paramagnetic iron oxide formed via aerobic oxidation of iron. Primary ore for steel production.' },
+        { counts:{C:1,H:4}, formula:'CH4', iupac:'Methane', common:'Natural Gas', state:'Gas', reaction:'Exothermic', bond:'Nonpolar Covalent', geometry:'Tetrahedral (109.5°)', note:'Simplest alkane hydrocarbon. Symmetrical sp³ hybridization yields zero net dipole moment; flammable.' },
+        { counts:{U:1,F:6}, formula:'UF6', iupac:'Uranium(VI) fluoride', common:'Uranium Hexafluoride', state:'Solid (Sublimes 56.5°C)', reaction:'Exothermic', bond:'Polar Covalent', geometry:'Octahedral (Oh)', note:'Radioactive, highly toxic, and moisture-reactive compound used in uranium isotope enrichment.' },
+        { counts:{C:1,O:2}, formula:'CO2', iupac:'Carbon dioxide', common:'Carbonic Acid Gas', state:'Gas', reaction:'Exothermic', bond:'Polar Covalent', geometry:'Linear (180°)', note:'Linear molecule with polar C=O double bonds that cancel symmetrically. Key atmospheric greenhouse gas.' },
+        { counts:{N:1,H:3}, formula:'NH3', iupac:'Azane', common:'Ammonia', state:'Gas', reaction:'Exothermic', bond:'Polar Covalent', geometry:'Trigonal Pyramidal (107°)', note:'Pungent alkaline gas synthesized via Haber-Bosch process. Lone pair on nitrogen drives pyramidal geometry.' },
+        { counts:{H:1,Cl:1}, formula:'HCl', iupac:'Hydrogen chloride', common:'Hydrochloric Acid (aq)', state:'Gas', reaction:'Exothermic', bond:'Polar Covalent', geometry:'Linear', note:'Colorless corrosive gas that dissociates completely in water to form a strong monoprotic acid.' },
+        { counts:{Na:1,O:1,H:1}, formula:'NaOH', iupac:'Sodium hydroxide', common:'Caustic Soda / Lye', state:'Solid', reaction:'Exothermic', bond:'Ionic', geometry:'Ionic Lattice (OH⁻)', note:'Hygroscopic strong alkali base. Dissolves exothermically in water; causes severe chemical burns.' },
+        { counts:{Ca:1,C:1,O:3}, formula:'CaCO3', iupac:'Calcium carbonate', common:'Calcite / Limestone', state:'Solid', reaction:'Exothermic', bond:'Ionic', geometry:'Trigonal Planar (CO₃²⁻)', note:'Abundant mineral in rocks and marine shells. Decomposes thermally into CaO and CO₂.' },
+        { counts:{C:6,H:12,O:6}, formula:'C6H12O6', iupac:'D-Glucose', common:'Dextrose / Blood Sugar', state:'Solid', reaction:'Endothermic', bond:'Polar Covalent', geometry:'Cyclic Pyranose Ring', note:'Primary monosaccharide energy substrate in cellular respiration and photosynthesis.' },
+        { counts:{C:2,H:6,O:1}, formula:'C2H5OH', iupac:'Ethanol', common:'Ethyl Alcohol', state:'Liquid', reaction:'Exothermic', bond:'Polar Covalent', geometry:'Tetrahedral Chain', note:'Volatile, flammable polar organic solvent miscible with water due to hydroxyl hydrogen bonding.' },
+        { counts:{O:2}, formula:'O2', iupac:'Dioxygen', common:'Oxygen Gas', state:'Gas', reaction:'Exothermic', bond:'Nonpolar Covalent', geometry:'Linear (Double Bond)', note:'Paramagnetic diatomic gas comprising ~21% of Earth atmosphere. Essential oxidizer for respiration.' },
+        { counts:{N:2}, formula:'N2', iupac:'Dinitrogen', common:'Nitrogen Gas', state:'Gas', reaction:'Exothermic', bond:'Nonpolar Covalent', geometry:'Linear (Triple Bond)', note:'Inert diatomic gas stabilized by an exceptionally strong N≡N triple bond (945 kJ/mol).' },
+        { counts:{H:2}, formula:'H2', iupac:'Dihydrogen', common:'Hydrogen Gas', state:'Gas', reaction:'Exothermic', bond:'Nonpolar Covalent', geometry:'Linear', note:'Lightest molecular species. Clean-burning fuel with high gravimetric energy density; flammable.' },
+        { counts:{Cl:2}, formula:'Cl2', iupac:'Dichlorine', common:'Chlorine Gas', state:'Gas', reaction:'Exothermic', bond:'Nonpolar Covalent', geometry:'Linear', note:'Pale yellow-green toxic oxidizing halogen gas used in water disinfection and PVC synthesis.' },
+        { counts:{O:3}, formula:'O3', iupac:'Trioxygen', common:'Ozone', state:'Gas', reaction:'Endothermic', bond:'Polar Covalent', geometry:'Bent (116.8°)', note:'Resonance-stabilized allotrope of oxygen. Absorbs stratospheric UV radiation; potent respiratory irritant.' },
+        { counts:{S:1,O:2}, formula:'SO2', iupac:'Sulfur dioxide', common:'Sulfurous Anhydride', state:'Gas', reaction:'Exothermic', bond:'Polar Covalent', geometry:'Bent (119°)', note:'Toxic, pungent volcanic and industrial gas. Precursor to sulfuric acid and acid rain.' },
+        { counts:{N:1,O:2}, formula:'NO2', iupac:'Nitrogen dioxide', common:'Nitrogen Peroxide', state:'Gas', reaction:'Endothermic', bond:'Polar Covalent', geometry:'Bent (134°)', note:'Paramagnetic reddish-brown toxic radical gas. Major component of photochemical smog.' },
+        { counts:{H:1,N:1,O:3}, formula:'HNO3', iupac:'Nitric acid', common:'Aqua Fortis', state:'Liquid', reaction:'Exothermic', bond:'Polar Covalent', geometry:'Trigonal Planar (N center)', note:'Strong oxidizing mineral acid used in fertilizer and nitration chemistry. Highly corrosive.' },
+        { counts:{H:3,P:1,O:4}, formula:'H3PO4', iupac:'Phosphoric acid', common:'Orthophosphoric Acid', state:'Solid / Viscous Liquid', reaction:'Exothermic', bond:'Polar Covalent', geometry:'Tetrahedral (P center)', note:'Triprotic weak acid used in fertilizers, rust conversion, and biological buffering.' },
+        { counts:{K:1,Mn:1,O:4}, formula:'KMnO4', iupac:'Potassium permanganate', common:'Condy\'s Crystals', state:'Solid (Crystalline)', reaction:'Exothermic', bond:'Ionic', geometry:'Tetrahedral (MnO₄⁻)', note:'Deep purple crystalline strong oxidizer with manganese in the +7 oxidation state.' },
+        { counts:{Cu:1,S:1,O:4}, formula:'CuSO4', iupac:'Copper(II) sulfate', common:'Blue Vitriol', state:'Solid (Crystalline)', stateDetail:'Solid', reaction:'Exothermic', bond:'Ionic', geometry:'Ionic Lattice (SO₄²⁻)', note:'Anhydrous white powder that turns vivid blue upon hydration; used as fungicide and electrolyte.' },
+        { counts:{Ag:1,N:1,O:3}, formula:'AgNO3', iupac:'Silver nitrate', common:'Lunar Caustic', state:'Solid (Crystalline)', reaction:'Exothermic', bond:'Ionic', geometry:'Trigonal Planar (NO₃⁻)', note:'Photosensitive ionic salt used in analytical halide precipitation and antimicrobial dressings.' },
+        { counts:{Si:1,O:2}, formula:'SiO2', iupac:'Silicon dioxide', common:'Silica / Quartz', state:'Solid (Network)', reaction:'Exothermic', bond:'Polar Covalent', geometry:'Tetrahedral Covalent Network', note:'Hard, high-melting covalent network solid forming quartz, sand, and optical glass.' },
+        { counts:{Al:2,O:3}, formula:'Al2O3', iupac:'Aluminum oxide', common:'Alumina / Corundum', state:'Solid (Crystalline)', reaction:'Exothermic', bond:'Ionic', geometry:'Trigonal Corundum Lattice', note:'Chemically inert, ultra-hard amphoteric oxide (Mohs 9) forming sapphire and ruby.' },
+        { counts:{Mg:1,O:1}, formula:'MgO', iupac:'Magnesium oxide', common:'Magnesia', state:'Solid (Crystalline)', reaction:'Exothermic', bond:'Ionic', geometry:'Cubic Rock-Salt Lattice', note:'Refractory ionic solid with very high melting point (2852°C) due to Mg²⁺/O²⁻ lattice energy.' },
+        { counts:{Ca:1,Cl:2}, formula:'CaCl2', iupac:'Calcium chloride', common:'Ice Melt / Desiccant', state:'Solid (Crystalline)', reaction:'Exothermic', bond:'Ionic', geometry:'Orthorhombic Lattice', note:'Highly deliquescent ionic salt that releases heat upon dissolution in water.' },
+        { counts:{K:1,Cl:1}, formula:'KCl', iupac:'Potassium chloride', common:'Muriate of Potash', state:'Solid (Crystalline)', reaction:'Exothermic', bond:'Ionic', geometry:'Face-Centered Cubic Lattice', note:'Essential electrolyte and agricultural potassium source; closely resembles NaCl.' },
+        { counts:{Li:1,F:1}, formula:'LiF', iupac:'Lithium fluoride', common:'Lithium Fluoride', state:'Solid (Crystalline)', reaction:'Exothermic', bond:'Ionic', geometry:'Cubic Rock-Salt Lattice', note:'High-bandgap ionic crystal transparent to deep UV radiation; Δχ = 3.00.' },
+        { counts:{S:1,F:6}, formula:'SF6', iupac:'Sulfur hexafluoride', common:'Sulfur Hexafluoride', state:'Gas', reaction:'Exothermic', bond:'Polar Covalent', geometry:'Octahedral (Oh)', note:'Dense, hypervalent, non-toxic electrical insulator gas; potent long-lived greenhouse gas.' },
+        { counts:{Xe:1,F:4}, formula:'XeF4', iupac:'Xenon tetrafluoride', common:'Xenon Tetrafluoride', state:'Solid (Crystalline)', reaction:'Exothermic', bond:'Polar Covalent', geometry:'Square Planar (D4h)', note:'Rare noble-gas compound formed under high fluorine pressure; strong fluorinating oxidizer.' },
+        { counts:{Ti:1,O:2}, formula:'TiO2', iupac:'Titanium(IV) oxide', common:'Titania / Titanium White', state:'Solid', reaction:'Exothermic', bond:'Ionic', geometry:'Tetragonal Rutile Lattice', note:'High-refractive-index white pigment and UV photocatalyst.' },
+        { counts:{Zn:1,O:1}, formula:'ZnO', iupac:'Zinc oxide', common:'Zinc White', state:'Solid', reaction:'Exothermic', bond:'Ionic', geometry:'Hexagonal Wurtzite Lattice', note:'Wide-bandgap semiconductor oxide used in UV sunscreens, ceramics, and rubber vulcanization.' },
+        { counts:{Fe:3,O:4}, formula:'Fe3O4', iupac:'Iron(II,III) oxide', common:'Magnetite', state:'Solid', reaction:'Exothermic', bond:'Ionic', geometry:'Inverse Spinel Lattice', note:'Ferrimagnetic mixed-valence iron oxide containing both Fe²⁺ and Fe³⁺ ions.' },
+        { counts:{H:2,O:2}, formula:'H2O2', iupac:'Hydrogen peroxide', common:'Peroxide', state:'Liquid', reaction:'Exothermic', bond:'Polar Covalent', geometry:'Skewed Non-Planar (111.5°)', note:'Metastable oxidizer with a weak O–O peroxide bond that decomposes into H₂O and O₂.' },
+        { counts:{C:1,O:1}, formula:'CO', iupac:'Carbon monoxide', common:'Carbon Monoxide', state:'Gas', reaction:'Exothermic', bond:'Polar Covalent', geometry:'Linear (Triple Bond)', note:'Colorless, odorless, acutely toxic gas that binds hemoglobin ~200× stronger than O₂.' },
+        { counts:{H:1,F:1}, formula:'HF', iupac:'Hydrogen fluoride', common:'Hydrofluoric Acid (aq)', state:'Gas / Volatile Liquid', reaction:'Exothermic', bond:'Polar Covalent', geometry:'Linear', note:'Extremely hazardous, glass-etching weak acid capable of deep tissue calcium chelation.' },
+        { counts:{Na:1,H:1,C:1,O:3}, formula:'NaHCO3', iupac:'Sodium hydrogencarbonate', common:'Baking Soda', state:'Solid', reaction:'Exothermic', bond:'Ionic', geometry:'Monoclinic Lattice', note:'Amphoteric mild alkaline salt used as a chemical leavening agent and acid neutralizer.' },
+        { counts:{N:1,H:4,Cl:1}, formula:'NH4Cl', iupac:'Ammonium chloride', common:'Sal Ammoniac', state:'Solid (Crystalline)', reaction:'Endothermic', bond:'Ionic', geometry:'Cubic Lattice (NH₄⁺)', note:'Water-soluble ionic salt whose dissolution in water is distinctly endothermic.' },
+        { counts:{C:6,H:6}, formula:'C6H6', iupac:'Benzene', common:'Benzene', state:'Liquid', reaction:'Endothermic', bond:'Nonpolar Covalent', geometry:'Planar Hexagonal Ring', note:'Archetypal aromatic hydrocarbon with delocalized π-electron cloud. Volatile and carcinogenic.' }
+      ];
+
+      /* =========================================================================
+       * 4. DETERMINISTIC CHEMISTRY & HEURISTIC ENGINE
+       * ========================================================================= */
+      const GREEK_PREFIX = ['', 'mono', 'di', 'tri', 'tetra', 'penta', 'hexa', 'hepta', 'octa', 'nona', 'deca'];
+      const ANION_ROOT = {
+        H:'hydride', C:'carbide', N:'nitride', O:'oxide', F:'fluoride', P:'phosphide',
+        S:'sulfide', Cl:'chloride', Se:'selenide', Br:'bromide', I:'iodide', Te:'telluride',
+        As:'arsenide', Si:'silicide', B:'boride', At:'astatide', Ts:'tennesside'
+      };
+
+      function gcd(a, b) { return b === 0 ? a : gcd(b, a % b); }
+      function lcm(a, b) { return Math.abs(a * b) / gcd(a, b); }
+
+      function formatFormulaHTML(counts) {
+        // Hill system ordering: C first, H second, then alphabetical (or cation first for binary)
+        const syms = Object.keys(counts).filter(s => counts[s] > 0);
+        if (syms.length === 0) return '—';
+        let ordered;
+        if (syms.includes('C')) {
+          ordered = ['C'];
+          if (syms.includes('H')) ordered.push('H');
+          ordered.push(...syms.filter(s => s !== 'C' && s !== 'H').sort());
+        } else {
+          // Sort by ascending electronegativity (cation first)
+          ordered = [...syms].sort((a, b) => (EL_BY_SYM[a].en ?? 1.5) - (EL_BY_SYM[b].en ?? 1.5));
+        }
+        return ordered.map(s => counts[s] > 1 ? `${s}<sub>${counts[s]}</sub>` : s).join('');
+      }
+
+      function formatPlainFormulaHTML(str) {
+        return str.replace(/(\d+)/g, '<sub>$1</sub>');
+      }
+
+      function computeMolarMass(counts) {
+        let total = 0;
+        for (const [sym, qty] of Object.entries(counts)) {
+          if (EL_BY_SYM[sym]) total += EL_BY_SYM[sym].mass * qty;
+        }
+        return total;
+      }
+
+      function computeDeltaEN(syms) {
+        const ens = syms.map(s => EL_BY_SYM[s].en).filter(v => v !== null);
+        if (ens.length < 2) return 0;
+        return Math.max(...ens) - Math.min(...ens);
+      }
+
+      function isMetal(el) {
+        return [0, 1, 2, 3, 8, 9].includes(el.catId);
+      }
+
+      function isNoble(el) {
+        return el.catId === 7;
+      }
+
+      function evaluateSynthesis(stagedCounts, autoBalance) {
+        const syms = Object.keys(stagedCounts).filter(s => stagedCounts[s] > 0);
+        if (syms.length === 0) return null;
+
+        const elements = syms.map(s => EL_BY_SYM[s]);
+        const hasRadioactive = elements.some(e => e.radioactive);
+        const setKey = [...syms].sort().join(',');
+
+        // 1. Check Curated Database (Exact stoichiometry match first)
+        let exactMatch = CURATED_COMPOUNDS.find(c => {
+          const cSyms = Object.keys(c.counts);
+          if (cSyms.length !== syms.length) return false;
+          return cSyms.every(s => c.counts[s] === stagedCounts[s]);
+        });
+
+        // 2. If Auto-Balance is ON and no exact match, check element-set match
+        if (!exactMatch && autoBalance) {
+          exactMatch = CURATED_COMPOUNDS.find(c => {
+            const cKey = Object.keys(c.counts).sort().join(',');
+            return cKey === setKey;
+          });
+        }
+
+        if (exactMatch) {
+          const finalCounts = { ...exactMatch.counts };
+          return {
+            status: hasRadioactive ? 'RADIOACTIVE' : 'VERIFIED',
+            badgeText: hasRadioactive ? 'VERIFIED • RADIOACTIVE' : 'VERIFIED EMPIRICAL COMPOUND',
+            counts: finalCounts,
+            formulaHTML: formatPlainFormulaHTML(exactMatch.formula),
+            iupac: exactMatch.iupac,
+            common: exactMatch.common,
+            molarMass: computeMolarMass(finalCounts),
+            deltaEn: computeDeltaEN(Object.keys(finalCounts)),
+            bondType: exactMatch.bond,
+            state: exactMatch.state,
+            reaction: exactMatch.reaction,
+            geometry: exactMatch.geometry,
+            note: exactMatch.note,
+            radioactive: hasRadioactive,
+            effectType: exactMatch.bond.includes('Ionic') ? 'ionic' : 'covalent',
+            thermoType: exactMatch.reaction.toLowerCase().includes('endo') ? 'endothermic' : 'exothermic'
+          };
+        }
+
+        // 3. Deterministic Fallback Heuristic Engine
+        // 3a. Noble Gas Inertness Check
+        const nobleEls = elements.filter(isNoble);
+        if (nobleEls.length > 0) {
+          const allowNobleForce = nobleEls.every(e => e.symbol === 'Xe' || e.symbol === 'Kr') &&
+                                  elements.every(e => isNoble(e) || e.symbol === 'F' || e.symbol === 'O');
+          if (!allowNobleForce) {
+            return {
+              status: 'INERT',
+              badgeText: 'INERT / NO REACTION',
+              counts: { ...stagedCounts },
+              formulaHTML: syms.map(s => stagedCounts[s] > 1 ? `${stagedCounts[s]}${s}` : s).join(' + '),
+              iupac: 'Non-Reacting Mixture',
+              common: `Inert Noble Gas System (${nobleEls.map(e => e.symbol).join(', ')})`,
+              molarMass: computeMolarMass(stagedCounts),
+              deltaEn: computeDeltaEN(syms),
+              bondType: 'Inert (Closed-Shell)',
+              state: 'Gas / Mixture',
+              reaction: 'Inert',
+              geometry: 'Unbonded Monatomic',
+              note: `${nobleEls.map(e => e.name).join(', ')} possess a closed valence shell (ns²np⁶) with exceptionally high ionization energy. No thermodynamically favorable bond forms at STP.`,
+              radioactive: hasRadioactive,
+              effectType: 'inert',
+              thermoType: 'inert'
+            };
+          }
+        }
+
+        // 3b. Single Element Allotrope / Monatomic
+        if (syms.length === 1) {
+          const el = elements[0];
+          const qty = stagedCounts[el.symbol];
+          return {
+            status: hasRadioactive ? 'RADIOACTIVE' : 'HEURISTIC',
+            badgeText: hasRadioactive ? 'RADIOACTIVE ELEMENTAL PHASE' : 'ELEMENTAL / ALLOTROPE',
+            counts: { ...stagedCounts },
+            formulaHTML: formatFormulaHTML(stagedCounts),
+            iupac: qty > 1 ? `Polyatomic ${el.name}` : `Atomic ${el.name}`,
+            common: isMetal(el) ? `Metallic ${el.name} Cluster` : `${el.name} Phase`,
+            molarMass: computeMolarMass(stagedCounts),
+            deltaEn: 0,
+            bondType: isMetal(el) ? 'Metallic' : 'Nonpolar Covalent',
+            state: isMetal(el) ? 'Solid (Metallic)' : 'Gas / Solid',
+            reaction: hasRadioactive ? 'Radioactive Decay' : 'Equilibrium',
+            geometry: isMetal(el) ? 'Metallic Lattice' : (qty === 2 ? 'Linear' : 'Cluster'),
+            note: hasRadioactive
+              ? `${el.name} (Z=${el.z}) is radioactive and undergoes spontaneous nuclear decay.`
+              : `Homoatomic ${el.name} assembly. Add a second element to evaluate heteronuclear bonding.`,
+            radioactive: hasRadioactive,
+            effectType: isMetal(el) ? 'ionic' : 'covalent',
+            thermoType: hasRadioactive ? 'radioactive' : 'exothermic'
+          };
+        }
+
+        // 3c. Pure Metallic Combination -> Metallic Alloy / Intermetallic
+        if (elements.every(isMetal)) {
+          const finalCounts = { ...stagedCounts };
+          return {
+            status: hasRadioactive ? 'RADIOACTIVE' : 'HEURISTIC',
+            badgeText: hasRadioactive ? 'RADIOACTIVE ALLOY PHASE' : 'HEURISTIC • METALLIC ALLOY',
+            counts: finalCounts,
+            formulaHTML: formatFormulaHTML(finalCounts),
+            iupac: `${elements.map(e => e.name).join('–')} Intermetallic`,
+            common: `${elements.map(e => e.symbol).join('-')} Metallic Alloy`,
+            molarMass: computeMolarMass(finalCounts),
+            deltaEn: computeDeltaEN(syms),
+            bondType: 'Metallic',
+            state: 'Solid (Metallic)',
+            reaction: hasRadioactive ? 'Radioactive Decay' : 'Exothermic',
+            geometry: 'Delocalized Electron Sea Lattice',
+            note: `Metallic bonding between ${elements.map(e => e.name).join(' and ')} via delocalized valence electrons. Theoretical intermetallic phase; stability depends on Hume-Rothery atomic radii rules.`,
+            radioactive: hasRadioactive,
+            effectType: 'ionic',
+            thermoType: hasRadioactive ? 'radioactive' : 'exothermic'
+          };
+        }
+
+        // 3d. General Heteronuclear Compound Heuristic (LCM Valence Balancing)
+        const sortedByEn = [...elements].sort((a, b) => (a.en ?? 1.5) - (b.en ?? 1.5));
+        const deltaEn = computeDeltaEN(syms);
+        let bondType = 'Polar Covalent';
+        if (deltaEn > 1.7) bondType = 'Ionic';
+        else if (deltaEn < 0.4) bondType = 'Nonpolar Covalent';
+
+        let finalCounts = { ...stagedCounts };
+        if (autoBalance && syms.length === 2) {
+          const catEl = sortedByEn[0];
+          const anEl = sortedByEn[1];
+          const posOx = Math.abs(catEl.ox.find(v => v > 0) || catEl.ox[0] || 1);
+          const negOx = Math.abs(anEl.ox.find(v => v < 0) || anEl.ox[0] || 1);
+          const L = lcm(posOx, negOx);
+          finalCounts = {
+            [catEl.symbol]: Math.min(8, L / posOx),
+            [anEl.symbol]: Math.min(8, L / negOx)
+          };
+        }
+
+        // Systematic IUPAC-style name generation
+        let iupacName = 'Theoretical Polyatomic Compound';
+        if (syms.length === 2) {
+          const catEl = sortedByEn[0];
+          const anEl = sortedByEn[1];
+          const n1 = finalCounts[catEl.symbol];
+          const n2 = finalCounts[anEl.symbol];
+          const anRoot = ANION_ROOT[anEl.symbol] || `${anEl.name.toLowerCase().slice(0, -2)}ide`;
+          if (bondType === 'Ionic') {
+            iupacName = `${catEl.name} ${anRoot}`;
+          } else {
+            const p1 = n1 > 1 ? (GREEK_PREFIX[n1] || '') : '';
+            const p2 = GREEK_PREFIX[n2] || '';
+            const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+            iupacName = `${cap(p1 + catEl.name.toLowerCase())} ${p2}${anRoot}`;
+          }
+        }
+
+        return {
+          status: hasRadioactive ? 'RADIOACTIVE' : 'HEURISTIC',
+          badgeText: hasRadioactive ? 'HEURISTIC • RADIOACTIVE / UNSTABLE' : 'HEURISTIC / THEORETICAL',
+          counts: finalCounts,
+          formulaHTML: formatFormulaHTML(finalCounts),
+          iupac: iupacName,
+          common: 'Theoretical Valence-Balanced Prediction',
+          molarMass: computeMolarMass(finalCounts),
+          deltaEn,
+          bondType,
+          state: bondType === 'Ionic' ? 'Solid (Predicted)' : 'Gas / Condensed (Predicted)',
+          reaction: hasRadioactive ? 'Radioactive Decay' : (deltaEn > 1.2 ? 'Exothermic' : 'Endothermic'),
+          geometry: bondType === 'Ionic' ? 'Predicted Ionic Lattice' : (Object.values(finalCounts).reduce((a,b)=>a+b,0) <= 3 ? 'Linear / Bent' : 'Polyatomic Molecular'),
+          note: hasRadioactive
+            ? `Contains radioactive species (${elements.filter(e=>e.radioactive).map(e=>e.symbol).join(', ')}). Predicted via deterministic valence-balancing; real-world synthesis may yield unstable or short-lived radiochemical products.`
+            : `Computed via deterministic Pauling Δχ (${deltaEn.toFixed(2)}) and oxidation-state neutrality heuristic. Not in curated empirical database; treat as a theoretical candidate.`,
+          radioactive: hasRadioactive,
+          effectType: bondType === 'Ionic' ? 'ionic' : 'covalent',
+          thermoType: hasRadioactive ? 'radioactive' : (deltaEn > 1.2 ? 'exothermic' : 'endothermic')
+        };
+      }
+
+      /* =========================================================================
+       * 5. APPLICATION STATE
+       * ========================================================================= */
+      const state = {
+        staged: {}, // { symbol: count }
+        autoBalance: true,
+        viewMode: 'table', // 'table' | 'grid'
+        searchQuery: '',
+        activeCategory: 'all',
+        result: null,
+        phase: 'IDLE', // 'IDLE' | 'STAGED' | 'SYNTHESIZED'
+        reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      };
+
+      /* =========================================================================
+       * 6. 60FPS CANVAS KINETIC RENDERER
+       * ========================================================================= */
+      const canvas = document.getElementById('synthesisCanvas');
+      const ctx = canvas.getContext('2d');
+      const canvasWrapper = document.getElementById('canvasWrapper');
+
+      let cw = 800, ch = 360, dpr = 1;
+      let simAtoms = []; // { id, sym, el, x, y, vx, vy, tx, ty, r, phase, charge }
+      let simBonds = []; // { a, b, progress, order }
+      let simParticles = []; // { x, y, vx, vy, life, maxLife, color, size, type, sx, sy, ex, ey, t }
+      let simRipples = []; // { x, y, r, maxR, alpha, color, dashed, inward }
+      let animTime = 0;
+
+      function resizeCanvas() {
+        const rect = canvasWrapper.getBoundingClientRect();
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        cw = Math.max(300, rect.width);
+        ch = Math.max(280, rect.height);
+        canvas.width = Math.round(cw * dpr);
+        canvas.height = Math.round(ch * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        recomputeAtomTargets();
+      }
+
+      window.addEventListener('resize', resizeCanvas);
+
+      function syncStagedAtomsToCanvas() {
+        // Expand staged counts into visual atom nodes (cap at 18 nodes for clarity)
+        const desired = [];
+        for (const [sym, count] of Object.entries(state.staged)) {
+          const cap = Math.min(count, 8);
+          for (let i = 0; i < cap; i++) desired.push(sym);
+        }
+        const trimmed = desired.slice(0, 18);
+
+        // Preserve existing atoms where possible
+        const nextAtoms = [];
+        const pool = [...simAtoms];
+        trimmed.forEach((sym, idx) => {
+          const foundIdx = pool.findIndex(a => a.sym === sym);
+          if (foundIdx !== -1) {
+            nextAtoms.push(pool.splice(foundIdx, 1)[0]);
+          } else {
+            const angle = (idx / Math.max(1, trimmed.length)) * Math.PI * 2;
+            const spawnR = Math.min(cw, ch) * 0.42;
+            nextAtoms.push({
+              id: `${sym}-${idx}-${Math.random()}`,
+              sym,
+              el: EL_BY_SYM[sym],
+              x: cw / 2 + Math.cos(angle) * spawnR,
+              y: ch / 2 + Math.sin(angle) * spawnR,
+              vx: 0,
+              vy: 0,
+              tx: cw / 2,
+              ty: ch / 2,
+              r: 22,
+              orbitAngle: Math.random() * Math.PI * 2,
+              charge: 0
+            });
+          }
+        });
+        simAtoms = nextAtoms;
+        simBonds = [];
+        recomputeAtomTargets();
+      }
+
+      function recomputeAtomTargets() {
+        const n = simAtoms.length;
+        if (n === 0) return;
+        const cx = cw / 2;
+        const cy = ch / 2;
+
+        if (state.phase === 'SYNTHESIZED' && state.result) {
+          if (state.result.effectType === 'inert') {
+            // Repel outward
+            const rad = Math.min(cw, ch) * 0.34;
+            simAtoms.forEach((a, i) => {
+              const ang = (i / n) * Math.PI * 2 - Math.PI / 2;
+              a.tx = cx + Math.cos(ang) * rad;
+              a.ty = cy + Math.sin(ang) * rad;
+            });
+            return;
+          }
+          if (state.result.effectType === 'ionic') {
+            // Ordered 2D crystalline lattice
+            const cols = Math.ceil(Math.sqrt(n * 1.4));
+            const rows = Math.ceil(n / cols);
+            const spacing = Math.min(68, (cw * 0.65) / Math.max(1, cols));
+            const startX = cx - ((cols - 1) * spacing) / 2;
+            const startY = cy - ((rows - 1) * spacing) / 2;
+            simAtoms.forEach((a, i) => {
+              const r = Math.floor(i / cols);
+              const c = i % cols;
+              a.tx = startX + c * spacing;
+              a.ty = startY + r * spacing;
+            });
+            return;
+          }
+          // Covalent molecular geometry layout (central atom + radial ligands)
+          if (n === 1) {
+            simAtoms[0].tx = cx; simAtoms[0].ty = cy;
+          } else if (n === 2) {
+            simAtoms[0].tx = cx - 44; simAtoms[0].ty = cy;
+            simAtoms[1].tx = cx + 44; simAtoms[1].ty = cy;
+          } else {
+            // Put least electronegative (or carbon/sulfur/central) atom at center
+            simAtoms[0].tx = cx; simAtoms[0].ty = cy;
+            const ringR = Math.min(92, Math.min(cw, ch) * 0.28);
+            for (let i = 1; i < n; i++) {
+              const ang = ((i - 1) / (n - 1)) * Math.PI * 2 - Math.PI / 2;
+              simAtoms[i].tx = cx + Math.cos(ang) * ringR;
+              simAtoms[i].ty = cy + Math.sin(ang) * ringR;
+            }
+          }
+          return;
+        }
+
+        // STAGED: Orbiting/docked ring
+        const ringR = n === 1 ? 0 : Math.min(110, Math.min(cw, ch) * 0.30);
+        simAtoms.forEach((a, i) => {
+          const ang = (i / n) * Math.PI * 2 - Math.PI / 2;
+          a.tx = cx + Math.cos(ang) * ringR;
+          a.ty = cy + Math.sin(ang) * ringR;
+        });
+      }
+
+      function triggerSynthesisVisuals(res) {
+        // Rebuild simAtoms to match balanced formula counts
+        state.staged = { ...res.counts };
+        syncStagedAtomsToCanvas();
+
+        // Sort simAtoms so central atom (for covalent) or alternating ions (for ionic) look clean
+        if (res.effectType === 'covalent' && simAtoms.length > 2) {
+          // Place C, S, N, P, Si, U, or lowest-count non-H atom first
+          simAtoms.sort((a, b) => {
+            if (a.sym === 'H' && b.sym !== 'H') return 1;
+            if (b.sym === 'H' && a.sym !== 'H') return -1;
+            return (res.counts[a.sym] || 1) - (res.counts[b.sym] || 1);
+          });
+        }
+
+        state.phase = 'SYNTHESIZED';
+        recomputeAtomTargets();
+
+        const cx = cw / 2, cy = ch / 2;
+        simBonds = [];
+
+        // Reaction-specific visual effects
+        if (res.effectType === 'inert') {
+          // Elastic repulsion impulse + dashed deflection rings
+          simAtoms.forEach(a => {
+            const dx = a.x - cx || 1;
+            const dy = a.y - cy || 1;
+            const len = Math.hypot(dx, dy) || 1;
+            a.vx += (dx / len) * 14;
+            a.vy += (dy / len) * 14;
+          });
+          simRipples.push({ x: cx, y: cy, r: 12, maxR: 150, alpha: 0.75, color: '#6366F1', dashed: true, inward: false });
+          return;
+        }
+
+        if (res.effectType === 'ionic') {
+          // Radial shockwave ripple
+          simRipples.push({ x: cx, y: cy, r: 10, maxR: 185, alpha: 0.7, color: '#0F172A', dashed: false, inward: false });
+          // Electron transfer particle arcs between cations and anions
+          const sorted = [...simAtoms].sort((a, b) => (a.el.en ?? 1.5) - (b.el.en ?? 1.5));
+          const mid = Math.max(1, Math.floor(sorted.length / 2));
+          for (let i = 0; i < mid; i++) {
+            const donor = sorted[i];
+            const acceptor = sorted[sorted.length - 1 - (i % Math.max(1, sorted.length - mid))];
+            if (donor && acceptor && donor !== acceptor) {
+              simParticles.push({
+                type: 'arc',
+                sx: donor.x, sy: donor.y,
+                ex: acceptor.tx, ey: acceptor.ty,
+                t: 0, speed: 0.028,
+                color: '#2563EB', size: 4
+              });
+            }
+          }
+          // Lattice proximity bonds
+          for (let i = 0; i < simAtoms.length; i++) {
+            for (let j = i + 1; j < simAtoms.length; j++) {
+              const d = Math.hypot(simAtoms[i].tx - simAtoms[j].tx, simAtoms[i].ty - simAtoms[j].ty);
+              if (d < 78) simBonds.push({ a: simAtoms[i], b: simAtoms[j], progress: 0, dashed: true });
+            }
+          }
+        } else {
+          // Covalent bonds from central atom to ligands
+          if (simAtoms.length === 2) {
+            simBonds.push({ a: simAtoms[0], b: simAtoms[1], progress: 0, dashed: false });
+          } else {
+            for (let i = 1; i < simAtoms.length; i++) {
+              simBonds.push({ a: simAtoms[0], b: simAtoms[i], progress: 0, dashed: false });
+            }
+          }
+          simRipples.push({ x: cx, y: cy, r: 14, maxR: 150, alpha: 0.55, color: '#2563EB', dashed: false, inward: false });
+        }
+
+        // Thermodynamic shimmer
+        if (res.thermoType === 'exothermic') {
+          simRipples.push({ x: cx, y: cy, r: 20, maxR: 210, alpha: 0.5, color: '#F59E0B', dashed: false, inward: false });
+        } else if (res.thermoType === 'endothermic') {
+          simRipples.push({ x: cx, y: cy, r: 180, maxR: 15, alpha: 0.55, color: '#0284C7', dashed: false, inward: true });
+        }
+      }
+
+      function drawAtom(a) {
+        const cat = a.el.cat;
+        const isRad = a.el.radioactive;
+
+        // Concentric electron shells
+        const shellCount = Math.min(a.el.shells.length, 4);
+        for (let s = 0; s < shellCount; s++) {
+          const sr = a.r + 7 + s * 6;
+          ctx.beginPath();
+          ctx.arc(a.x, a.y, sr, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+
+          // Valence electron dots on outermost displayed shell
+          if (s === shellCount - 1) {
+            const valence = Math.min(a.el.shells[a.el.shells.length - 1], 8);
+            const baseAng = state.reducedMotion ? 0 : animTime * (0.6 + (a.el.z % 3) * 0.2) + a.orbitAngle;
+            for (let e = 0; e < valence; e++) {
+              const ea = baseAng + (e / valence) * Math.PI * 2;
+              const ex = a.x + Math.cos(ea) * sr;
+              const ey = a.y + Math.sin(ea) * sr;
+              ctx.beginPath();
+              ctx.arc(ex, ey, 2.1, 0, Math.PI * 2);
+              ctx.fillStyle = cat.stripe;
+              ctx.fill();
+            }
+          }
+        }
+
+        // Radioactive precision indicator ring
+        if (isRad) {
+          ctx.beginPath();
+          ctx.setLineDash([3, 3]);
+          ctx.arc(a.x, a.y, a.r + 4, 0, Math.PI * 2);
+          ctx.strokeStyle = '#D97706';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // Atom nucleus circle (crisp white fill, hairline colored border)
+        ctx.beginPath();
+        ctx.arc(a.x, a.y, a.r, 0, Math.PI * 2);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = cat.stripe;
+        ctx.stroke();
+
+        // Symbol & Z
+        ctx.fillStyle = '#0F172A';
+        ctx.font = '600 13px "Inter", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(a.sym, a.x, a.y - 2);
+
+        ctx.fillStyle = '#64748B';
+        ctx.font = '500 8.5px "JetBrains Mono", monospace';
+        ctx.fillText(String(a.el.z), a.x, a.y + 10);
+      }
+
+      function animate() {
+        ctx.clearRect(0, 0, cw, ch);
+        if (!state.reducedMotion) animTime += 0.016;
+
+        // 1. Update & Draw Ripples
+        for (let i = simRipples.length - 1; i >= 0; i--) {
+          const rp = simRipples[i];
+          if (rp.inward) {
+            rp.r += (rp.maxR - rp.r) * 0.06;
+            rp.alpha *= 0.96;
+          } else {
+            rp.r += (rp.maxR - rp.r) * 0.055;
+            rp.alpha *= 0.955;
+          }
+          if (rp.alpha < 0.02) { simRipples.splice(i, 1); continue; }
+
+          ctx.save();
+          ctx.beginPath();
+          if (rp.dashed) ctx.setLineDash([6, 6]);
+          ctx.arc(rp.x, rp.y, Math.max(1, rp.r), 0, Math.PI * 2);
+          ctx.strokeStyle = rp.color;
+          ctx.globalAlpha = rp.alpha;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 2. Update Atom Spring Physics
+        const k = 0.085;
+        const damp = 0.78;
+        simAtoms.forEach((a, idx) => {
+          let tx = a.tx;
+          let ty = a.ty;
+          // Gentle orbital float when staged
+          if (state.phase === 'STAGED' && !state.reducedMotion) {
+            tx += Math.cos(animTime * 0.9 + idx * 1.4) * 5;
+            ty += Math.sin(animTime * 1.1 + idx * 1.4) * 5;
+          }
+          if (state.reducedMotion) {
+            a.x = tx; a.y = ty;
+          } else {
+            const ax = (tx - a.x) * k;
+            const ay = (ty - a.y) * k;
+            a.vx = (a.vx + ax) * damp;
+            a.vy = (a.vy + ay) * damp;
+            a.x += a.vx;
+            a.y += a.vy;
+          }
+
+          // Periodic radioactive spark emission
+          if (a.el.radioactive && !state.reducedMotion && Math.random() < 0.04) {
+            const ang = Math.random() * Math.PI * 2;
+            simParticles.push({
+              type: 'spark',
+              x: a.x + Math.cos(ang) * a.r,
+              y: a.y + Math.sin(ang) * a.r,
+              vx: Math.cos(ang) * (1.8 + Math.random() * 1.5),
+              vy: Math.sin(ang) * (1.8 + Math.random() * 1.5),
+              life: 1,
+              color: '#D97706',
+              size: 2.2
+            });
+          }
+        });
+
+        // 3. Draw Bonds (Stroke-draw animation)
+        simBonds.forEach(b => {
+          b.progress = state.reducedMotion ? 1 : Math.min(1, b.progress + 0.055);
+          const ex = b.a.x + (b.b.x - b.a.x) * b.progress;
+          const ey = b.a.y + (b.b.y - b.a.y) * b.progress;
+
+          ctx.save();
+          ctx.beginPath();
+          if (b.dashed) ctx.setLineDash([4, 4]);
+          ctx.moveTo(b.a.x, b.a.y);
+          ctx.lineTo(ex, ey);
+          ctx.strokeStyle = b.dashed ? '#94A3B8' : '#0F172A';
+          ctx.lineWidth = b.dashed ? 1.5 : 2.5;
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        // 4. Draw Atoms
+        simAtoms.forEach(drawAtom);
+
+        // 5. Update & Draw Particles (Electron transfer arcs & Radioactive sparks)
+        for (let i = simParticles.length - 1; i >= 0; i--) {
+          const p = simParticles[i];
+          if (p.type === 'arc') {
+            p.t += p.speed;
+            if (p.t >= 1) { simParticles.splice(i, 1); continue; }
+            const mx = (p.sx + p.ex) / 2;
+            const my = (p.sy + p.ey) / 2 - 42;
+            const u = 1 - p.t;
+            const px = u * u * p.sx + 2 * u * p.t * mx + p.t * p.t * p.ex;
+            const py = u * u * p.sy + 2 * u * p.t * my + p.t * p.t * p.ey;
+
+            ctx.beginPath();
+            ctx.arc(px, py, p.size, 0, Math.PI * 2);
+            ctx.fillStyle = p.color;
+            ctx.fill();
+          } else {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.life -= 0.03;
+            if (p.life <= 0) { simParticles.splice(i, 1); continue; }
+            ctx.save();
+            ctx.globalAlpha = p.life;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+            ctx.fillStyle = p.color;
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+
+        requestAnimationFrame(animate);
+      }
+
+      /* =========================================================================
+       * 7. UI RENDERING & INTERACTIONS
+       * ========================================================================= */
+      const stagedPillsEl = document.getElementById('stagedPills');
+      const synthesizeBtn = document.getElementById('synthesizeBtn');
+      const emptyStateOverlay = document.getElementById('emptyStateOverlay');
+      const atomCountLabel = document.getElementById('atomCountLabel');
+      const chamberStatusDot = document.getElementById('chamberStatusDot');
+      const chamberStatusText = document.getElementById('chamberStatusText');
+      const elementMatrixEl = document.getElementById('elementMatrix');
+      const categoryFiltersEl = document.getElementById('categoryFilters');
+
+      function animateNumber(el, target, decimals = 2) {
+        if (state.reducedMotion) {
+          el.textContent = target.toFixed(decimals);
+          return;
+        }
+        const start = parseFloat(el.textContent) || 0;
+        const duration = 360;
+        const t0 = performance.now();
+        function step(now) {
+          const p = Math.min(1, (now - t0) / duration);
+          const eased = 1 - Math.pow(1 - p, 3);
+          el.textContent = (start + (target - start) * eased).toFixed(decimals);
+          if (p < 1) requestAnimationFrame(step);
+        }
+        requestAnimationFrame(step);
+      }
+
+      function addElement(sym, qty = 1) {
+        state.staged[sym] = Math.min(12, (state.staged[sym] || 0) + qty);
+        state.phase = 'STAGED';
+        updateStagedUI();
+        syncStagedAtomsToCanvas();
+        renderElementMatrix();
+      }
+
+      function updateElementQty(sym, delta) {
+        const next = (state.staged[sym] || 0) + delta;
+        if (next <= 0) delete state.staged[sym];
+        else state.staged[sym] = Math.min(12, next);
+        state.phase = Object.keys(state.staged).length > 0 ? 'STAGED' : 'IDLE';
+        updateStagedUI();
+        syncStagedAtomsToCanvas();
+        renderElementMatrix();
+      }
+
+      function clearChamber() {
+        state.staged = {};
+        state.result = null;
+        state.phase = 'IDLE';
+        simAtoms = [];
+        simBonds = [];
+        simParticles = [];
+        simRipples = [];
+        updateStagedUI();
+        resetInspectorUI();
+        renderElementMatrix();
+      }
+
+      function updateStagedUI() {
+        const entries = Object.entries(state.staged);
+        const totalAtoms = entries.reduce((sum, [, q]) => sum + q, 0);
+        atomCountLabel.textContent = `${totalAtoms} ATOM${totalAtoms === 1 ? '' : 'S'} STAGED`;
+        synthesizeBtn.disabled = entries.length === 0;
+        emptyStateOverlay.style.opacity = entries.length === 0 ? '1' : '0';
+
+        if (state.phase === 'IDLE') {
+          chamberStatusDot.className = 'w-2 h-2 rounded-full bg-slate-300';
+          chamberStatusText.textContent = 'CHAMBER STANDBY — SELECT OR DRAG ELEMENTS';
+        } else if (state.phase === 'STAGED') {
+          chamberStatusDot.className = 'w-2 h-2 rounded-full bg-blue-500';
+          chamberStatusText.textContent = 'ELEMENTS STAGED — READY FOR SYNTHESIS';
+        } else {
+          chamberStatusDot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+          chamberStatusText.textContent = 'SYNTHESIS COMPLETE — TELEMETRY ACTIVE';
+        }
+
+        if (entries.length === 0) {
+          stagedPillsEl.innerHTML = '<span class="text-xs text-slate-400 italic">No elements staged</span>';
+          return;
+        }
+
+        stagedPillsEl.innerHTML = entries.map(([sym, qty]) => {
+          const el = EL_BY_SYM[sym];
+          return `
+            <div class="inline-flex items-center gap-1.5 pl-2 pr-1 py-1 rounded-lg bg-white border border-slate-200 shadow-2xs">
+              <span class="w-2 h-2 rounded-full" style="background:${el.cat.stripe}"></span>
+              <span class="text-xs font-mono-num font-semibold text-slate-900">${sym}</span>
+              <div class="inline-flex items-center border-l border-slate-200 ml-1 pl-1 gap-0.5">
+                <button data-act="dec" data-sym="${sym}" class="w-5 h-5 rounded hover:bg-slate-100 text-slate-600 text-xs font-mono-num flex items-center justify-center" title="Decrease">−</button>
+                <span class="w-4 text-center text-xs font-mono-num font-medium text-slate-800">${qty}</span>
+                <button data-act="inc" data-sym="${sym}" class="w-5 h-5 rounded hover:bg-slate-100 text-slate-600 text-xs font-mono-num flex items-center justify-center" title="Increase">+</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      function resetInspectorUI() {
+        document.getElementById('statusBadge').className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono-num font-semibold border border-slate-200 bg-white text-slate-500';
+        document.getElementById('statusBadge').textContent = 'AWAITING SYNTHESIS';
+        document.getElementById('radioactiveBadge').classList.add('hidden');
+        document.getElementById('resultFormula').innerHTML = '—';
+        document.getElementById('resultIupac').textContent = 'No compound synthesized';
+        document.getElementById('resultCommon').textContent = 'Stage elements and press Synthesize';
+        document.getElementById('metricMolarMass').textContent = '0.00';
+        document.getElementById('metricDeltaEn').textContent = '0.00';
+        document.getElementById('metricBondType').textContent = '—';
+        document.getElementById('metricStateRxn').textContent = '—';
+        document.getElementById('metricGeometry').textContent = '—';
+        document.getElementById('shellSummaryContainer').innerHTML = '<span class="text-slate-400 text-xs">Electron shell configurations will appear here.</span>';
+        document.getElementById('resultNotes').textContent = 'Combine any elements from the 118-element matrix below to inspect deterministic bonding, stoichiometry, and thermodynamic behavior.';
+      }
+
+      function renderInspector(res) {
+        const badge = document.getElementById('statusBadge');
+        badge.textContent = res.badgeText;
+        if (res.status === 'VERIFIED') {
+          badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono-num font-semibold border border-emerald-200 bg-emerald-50 text-emerald-800';
+        } else if (res.status === 'INERT') {
+          badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono-num font-semibold border border-indigo-200 bg-indigo-50 text-indigo-800';
+        } else if (res.status === 'RADIOACTIVE') {
+          badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono-num font-semibold border border-amber-300 bg-amber-50 text-amber-900';
+        } else {
+          badge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono-num font-semibold border border-sky-200 bg-sky-50 text-sky-800';
+        }
+
+        document.getElementById('radioactiveBadge').classList.toggle('hidden', !res.radioactive);
+        document.getElementById('resultFormula').innerHTML = res.formulaHTML;
+        document.getElementById('resultIupac').textContent = res.iupac;
+        document.getElementById('resultCommon').textContent = res.common;
+
+        animateNumber(document.getElementById('metricMolarMass'), res.molarMass, 2);
+        animateNumber(document.getElementById('metricDeltaEn'), res.deltaEn, 2);
+
+        document.getElementById('metricBondType').textContent = res.bondType;
+        document.getElementById('metricStateRxn').textContent = `${res.state} • ${res.reaction}`;
+        document.getElementById('metricGeometry').textContent = res.geometry;
+        document.getElementById('resultNotes').textContent = res.note;
+
+        // Electron shell badges
+        const shellHTML = Object.keys(res.counts).map(sym => {
+          const el = EL_BY_SYM[sym];
+          return `
+            <div class="inline-flex items-center gap-1.5 px-2 py-1 rounded-md border border-slate-200 bg-slate-50 font-mono-num text-[11px]">
+              <span class="font-semibold text-slate-900">${el.symbol}</span>
+              <span class="text-slate-500">[${el.shells.join(', ')}]</span>
+            </div>
+          `;
+        }).join('');
+        document.getElementById('shellSummaryContainer').innerHTML = shellHTML;
+      }
+
+      function runSynthesis() {
+        const res = evaluateSynthesis(state.staged, state.autoBalance);
+        if (!res) return;
+        state.result = res;
+        triggerSynthesisVisuals(res);
+        updateStagedUI();
+        renderInspector(res);
+        renderElementMatrix();
+      }
+
+      /* =========================================================================
+       * 8. PERIODIC TABLE & COMPACT GRID RENDERER
+       * ========================================================================= */
+      function renderCategoryFilters() {
+        const allBtn = `<button data-cat="all" class="cat-pill px-2.5 py-1 rounded-md text-[11px] font-medium border transition ${state.activeCategory === 'all' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">All (118)</button>`;
+        const catBtns = CATEGORIES.map(c => {
+          const active = state.activeCategory === c.key;
+          return `<button data-cat="${c.key}" class="cat-pill px-2 py-1 rounded-md text-[11px] font-medium border transition flex items-center gap-1.5 ${active ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">
+            <span class="w-1.5 h-1.5 rounded-full" style="background:${c.stripe}"></span>
+            <span>${c.label}</span>
+          </button>`;
+        }).join('');
+        categoryFiltersEl.innerHTML = allBtn + catBtns;
+      }
+
+      function createElementTileHTML(el, isTable) {
+        const q = state.searchQuery.trim().toLowerCase();
+        const matchesSearch = !q || el.name.toLowerCase().includes(q) || el.symbol.toLowerCase() === q || String(el.z) === q;
+        const matchesCat = state.activeCategory === 'all' || el.cat.key === state.activeCategory;
+        const visible = matchesSearch && matchesCat;
+        const selected = !!state.staged[el.symbol];
+        const gridStyle = isTable ? `grid-row:${el.row};grid-column:${el.col};` : '';
+
+        return `
+          <button
+            draggable="true"
+            data-sym="${el.symbol}"
+            style="${gridStyle} border-top: 2px solid ${el.cat.stripe};"
+            class="el-tile relative text-left p-1.5 rounded-md border border-slate-200 bg-white flex flex-col justify-between select-none cursor-pointer ${selected ? 'el-tile-selected' : ''} ${!visible && isTable ? 'opacity-20 pointer-events-none' : ''}"
+            title="${el.name} (Z=${el.z}, ${el.mass} g/mol, EN=${el.en ?? 'N/A'})"
+          >
+            <div class="flex items-center justify-between w-full leading-none">
+              <span class="text-[9px] font-mono-num text-slate-400">${el.z}</span>
+              ${el.radioactive ? '<span class="text-[8px] text-amber-600" title="Radioactive">☢</span>' : ''}
+            </div>
+            <div class="text-sm font-bold text-slate-900 leading-tight mt-0.5">${el.symbol}</div>
+            <div class="text-[9px] text-slate-500 truncate w-full leading-tight">${el.name}</div>
+          </button>
+        `;
+      }
+
+      function renderElementMatrix() {
+        if (state.viewMode === 'table') {
+          elementMatrixEl.className = 'ptable-grid min-w-[880px]';
+          const tiles = ELEMENTS.map(el => createElementTileHTML(el, true)).join('');
+          // Add subtle Lanthanide/Actinide row labels in col 1-3 of rows 9-10
+          const labels = `
+            <div style="grid-row:9;grid-column:1/4;" class="flex items-center justify-end pr-2 text-[10px] font-mono-num text-slate-400">57–71 Lanthanides →</div>
+            <div style="grid-row:10;grid-column:1/4;" class="flex items-center justify-end pr-2 text-[10px] font-mono-num text-slate-400">89–103 Actinides →</div>
+          `;
+          elementMatrixEl.innerHTML = tiles + labels;
+        } else {
+          elementMatrixEl.className = 'grid grid-cols-4 sm:grid-cols-6 md:grid-cols-9 lg:grid-cols-12 gap-2';
+          const q = state.searchQuery.trim().toLowerCase();
+          const filtered = ELEMENTS.filter(el => {
+            const matchesSearch = !q || el.name.toLowerCase().includes(q) || el.symbol.toLowerCase().includes(q) || String(el.z) === q;
+            const matchesCat = state.activeCategory === 'all' || el.cat.key === state.activeCategory;
+            return matchesSearch && matchesCat;
+          });
+          elementMatrixEl.innerHTML = filtered.length
+            ? filtered.map(el => createElementTileHTML(el, false)).join('')
+            : '<div class="col-span-full py-8 text-center text-xs text-slate-400">No elements match your filter.</div>';
+        }
+      }
+
+      /* =========================================================================
+       * 9. EVENT LISTENERS (Click, Drag-and-Drop, Presets, Search)
+       * ========================================================================= */
+      // Element matrix click & dragstart
+      elementMatrixEl.addEventListener('click', e => {
+        const btn = e.target.closest('button[data-sym]');
+        if (btn) addElement(btn.dataset.sym, 1);
+      });
+
+      elementMatrixEl.addEventListener('dragstart', e => {
+        const btn = e.target.closest('button[data-sym]');
+        if (btn) e.dataTransfer.setData('text/plain', btn.dataset.sym);
+      });
+
+      // Synthesis chamber drag-and-drop
+      const chamberContainer = document.getElementById('chamberContainer');
+      chamberContainer.addEventListener('dragover', e => {
+        e.preventDefault();
+        chamberContainer.classList.add('drop-active');
+      });
+      chamberContainer.addEventListener('dragleave', () => {
+        chamberContainer.classList.remove('drop-active');
+      });
+      chamberContainer.addEventListener('drop', e => {
+        e.preventDefault();
+        chamberContainer.classList.remove('drop-active');
+        const sym = e.dataTransfer.getData('text/plain');
+        if (sym && EL_BY_SYM[sym]) addElement(sym, 1);
+      });
+
+      // Staged pills +/- controls
+      stagedPillsEl.addEventListener('click', e => {
+        const btn = e.target.closest('button[data-act]');
+        if (!btn) return;
+        updateElementQty(btn.dataset.sym, btn.dataset.act === 'inc' ? 1 : -1);
+      });
+
+      // Synthesize & Clear
+      synthesizeBtn.addEventListener('click', runSynthesis);
+      document.getElementById('clearChamberBtn').addEventListener('click', clearChamber);
+      document.getElementById('autoBalanceToggle').addEventListener('change', e => {
+        state.autoBalance = e.target.checked;
+      });
+
+      // Presets
+      const PRESETS = {
+        H2O:   { H: 2, O: 1 },
+        NaCl:  { Na: 1, Cl: 1 },
+        H2SO4: { H: 2, S: 1, O: 4 },
+        Fe2O3: { Fe: 2, O: 3 },
+        CH4:   { C: 1, H: 4 },
+        UF6:   { U: 1, F: 6 },
+        HeNe:  { He: 1, Ne: 1 }
+      };
+
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const p = PRESETS[btn.dataset.preset];
+          if (!p) return;
+          state.staged = { ...p };
+          runSynthesis();
+        });
+      });
+
+      // Search & Category Filters & View Toggle
+      document.getElementById('elementSearch').addEventListener('input', e => {
+        state.searchQuery = e.target.value;
+        renderElementMatrix();
+      });
+
+      categoryFiltersEl.addEventListener('click', e => {
+        const btn = e.target.closest('button[data-cat]');
+        if (!btn) return;
+        state.activeCategory = btn.dataset.cat;
+        renderCategoryFilters();
+        renderElementMatrix();
+      });
+
+      const viewTableBtn = document.getElementById('viewTableBtn');
+      const viewGridBtn = document.getElementById('viewGridBtn');
+      viewTableBtn.addEventListener('click', () => {
+        state.viewMode = 'table';
+        viewTableBtn.className = 'px-2.5 py-1 text-[11px] font-medium rounded-md bg-slate-900 text-white transition';
+        viewGridBtn.className = 'px-2.5 py-1 text-[11px] font-medium rounded-md text-slate-600 hover:text-slate-900 transition';
+        renderElementMatrix();
+      });
+      viewGridBtn.addEventListener('click', () => {
+        state.viewMode = 'grid';
+        viewGridBtn.className = 'px-2.5 py-1 text-[11px] font-medium rounded-md bg-slate-900 text-white transition';
+        viewTableBtn.className = 'px-2.5 py-1 text-[11px] font-medium rounded-md text-slate-600 hover:text-slate-900 transition';
+        renderElementMatrix();
+      });
+
+      // Initialize on window load
+      window.addEventListener('load', () => {
+        renderCategoryFilters();
+        renderElementMatrix();
+        resizeCanvas();
+        animate();
+      });
+    })();
+  </script>
+</body>
+</html>
